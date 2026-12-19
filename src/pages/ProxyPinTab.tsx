@@ -641,10 +641,12 @@ export default function ProxyPinTab() {
       {tool === 'request' && (
         <SectionCard title="HTTP Request Composer" icon={<Send size={16} color="var(--accent)" />} right={<Chip tone={loadingReq ? 'var(--warn)' : 'var(--muted)'}>{loadingReq ? 'Loading...' : resp.time ? `${resp.time} ms` : 'Ready'}</Chip>}>
           <div style={{ display: 'grid', gap: 10 }}>
-            <div style={{ display: 'grid', gridTemplateColumns: 'minmax(86px, 112px) minmax(0, 1fr) auto', gap: 8 }}>
-              <CustomSelect value={req.method} onChange={(v) => setReq((r) => ({ ...r, method: v }))} options={['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'HEAD', 'OPTIONS'].map((m) => ({ value: m, label: m }))} />
-              <input className="input" value={req.url} onChange={(e) => setReq((r) => ({ ...r, url: e.target.value }))} placeholder="https://..." style={{ minWidth: 0 }} />
-              <button className="btn-primary" onClick={sendRequest} disabled={loadingReq} style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}><Play size={14} /> {loadingReq ? 'Sending...' : 'Send'}</button>
+            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'stretch' }}>
+              <div style={{ width: 110, minWidth: 96, flex: '0 0 auto' }}>
+                <CustomSelect value={req.method} onChange={(v) => setReq((r) => ({ ...r, method: v }))} options={['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'HEAD', 'OPTIONS'].map((m) => ({ value: m, label: m }))} />
+              </div>
+              <input className="input" value={req.url} onChange={(e) => setReq((r) => ({ ...r, url: e.target.value }))} placeholder="https://..." style={{ minWidth: 0, flex: '1 1 220px' }} />
+              <button className="btn-primary" onClick={sendRequest} disabled={loadingReq} style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 6, flex: '0 0 auto', minWidth: 96 }}><Play size={14} /> {loadingReq ? 'Sending...' : 'Send'}</button>
             </div>
             <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
               <label style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 11.5, color: 'var(--muted)' }}>
