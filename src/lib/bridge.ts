@@ -12,6 +12,7 @@ declare global {
   interface Window {
     AndroidMandala?: {
       getSignalInfo?: () => string;
+      refreshSignal?: () => void;
       getInstalledApps?: () => string;
       getAppIcon?: (packageName: string) => string;
       getDeviceSnapshot?: () => string;
@@ -81,6 +82,10 @@ export const isTauri = () => typeof window !== 'undefined' && ('__TAURI_INTERNAL
 function safeJson<T>(s: string | undefined | null, fallback: T): T {
   if (!s) return fallback;
   try { return JSON.parse(s) as T; } catch { return fallback; }
+}
+
+export function refreshSignal() {
+  if (hasAndroid() && window.AndroidMandala?.refreshSignal) return window.AndroidMandala.refreshSignal();
 }
 
 export async function getSignalInfo(): Promise<SignalInfo> {

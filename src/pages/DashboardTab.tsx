@@ -206,6 +206,7 @@ export default function DashboardTab({ signal: s, onNavigate, onInfoClick }: Pro
               <div style={{ display:'flex', gap: 8, flexWrap:'wrap' }}>
                 <button className="btn-primary" style={{ padding:'9px 12px' }} onClick={() => { try { bridge.requestLocationPermission(); bridge.requestPhonePermission(); } catch {} }}>Minta Izin</button>
                 <button className="btn-ghost" style={{ padding:'9px 12px' }} onClick={() => { try { bridge.openLocationSettings(); } catch {} }}>Buka Pengaturan Lokasi</button>
+                <button className="btn-ghost" style={{ padding:'9px 12px' }} onClick={() => { try { bridge.refreshSignal(); } catch {} }}>Refresh Sinyal</button>
               </div>
             </div>
           )}

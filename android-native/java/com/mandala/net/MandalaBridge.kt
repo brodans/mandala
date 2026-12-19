@@ -173,6 +173,12 @@ class MandalaBridge(private val activity: Activity) {
 
 
     @JavascriptInterface
+    fun refreshSignal() {
+        try { signalMonitor.stopMonitoring() } catch (_: Exception) {}
+        try { signalMonitor.startMonitoring() } catch (_: Exception) {}
+    }
+
+    @JavascriptInterface
     fun getSignalInfo(): String {
         return try {
             val s = signalMonitor.signalFlow.value
