@@ -9,7 +9,6 @@ import TabBar from './components/TabBar';
 import DetailDialog from './components/DetailDialog';
 import SettingsDialog from './components/SettingsDialog';
 import ToastContainer from './components/ToastContainer';
-import AppFooterNote from './components/AppFooterNote';
 import UiDialogHost from './components/UiDialogHost';
 import CommandPalette from './components/CommandPalette';
 import DashboardTab from './pages/DashboardTab';
@@ -102,7 +101,6 @@ export default function App() {
           {tab === 'device' && <DeviceTab />}
           {tab === 'tools' && <ToolsTab />}
           {tab === 'logs' && <LogsTab />}
-          <AppFooterNote />
         </div>
       </main>
 
