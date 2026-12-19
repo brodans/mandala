@@ -13,6 +13,7 @@ declare global {
     AndroidMandala?: {
       getSignalInfo?: () => string;
       getInstalledApps?: () => string;
+      getAppIcon?: (packageName: string) => string;
       getDeviceSnapshot?: () => string;
       openNetworkSettings?: () => void;
       openWifiSettings?: () => void;
@@ -360,4 +361,10 @@ export function openDeveloperOptions() {
 
 export function openLocationSettings() {
   if (hasAndroid() && window.AndroidMandala?.openLocationSettings) return window.AndroidMandala.openLocationSettings();
+}
+
+
+export function getAppIcon(packageName: string): string {
+  if (hasAndroid() && window.AndroidMandala?.getAppIcon) return window.AndroidMandala.getAppIcon(packageName) || '';
+  return '';
 }

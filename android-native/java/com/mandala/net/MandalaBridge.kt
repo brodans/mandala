@@ -171,6 +171,26 @@ class MandalaBridge(private val activity: Activity) {
     }
 
     @JavascriptInterface
+    fun getAppIcon(packageName: String): String {
+        return try {
+            val pm = activity.packageManager
+            val drawable = pm.getApplicationIcon(packageName)
+            val size = 96
+            val bitmap = android.graphics.Bitmap.createBitmap(size, size, android.graphics.Bitmap.Config.ARGB_8888)
+            val canvas = android.graphics.Canvas(bitmap)
+            drawable.setBounds(0, 0, size, size)
+            drawable.draw(canvas)
+            val out = java.io.ByteArrayOutputStream()
+            bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG, 90, out)
+            val b64 = android.util.Base64.encodeToString(out.toByteArray(), android.util.Base64.NO_WRAP)
+            bitmap.recycle()
+            "data:image/png;base64,$b64"
+        } catch (_: Exception) {
+            ""
+        }
+    }
+
+    @JavascriptInterface
     fun getDeviceSnapshot(): String {
         return try {
             val cpu = HardwareUtils.getCpuInfo()

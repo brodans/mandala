@@ -7,6 +7,33 @@ import { formatBytes, timeAgo } from '../lib/format';
 import type { BlockedAttempt } from '../types';
 import * as bridge from '../lib/bridge';
 
+const appIconCache = new Map<string, string>();
+function getCachedAppIcon(pkg: string): string {
+  if (appIconCache.has(pkg)) return appIconCache.get(pkg) || '';
+  const icon = bridge.getAppIcon(pkg);
+  appIconCache.set(pkg, icon || '');
+  return icon || '';
+}
+
+function AppIcon({ pkg, name }: { pkg: string; name: string }) {
+  const [src, setSrc] = useState<string>(() => appIconCache.get(pkg) || '');
+  useEffect(() => {
+    if (src || appIconCache.has(pkg)) { if (!src && appIconCache.get(pkg)) setSrc(appIconCache.get(pkg) || ''); return; }
+    let cancelled = false;
+    const t = window.setTimeout(() => {
+      const icon = getCachedAppIcon(pkg);
+      if (!cancelled) setSrc(icon);
+    }, 0);
+    return () => { cancelled = true; window.clearTimeout(t); };
+  }, [pkg, src]);
+
+  if (src) {
+    return <img src={src} alt="" loading="lazy" style={{ width: 34, height: 34, borderRadius: 10, objectFit: 'cover', background: 'var(--surface2)', border: '1px solid var(--border-subtle)', flexShrink: 0 }} />;
+  }
+  const letter = (name || pkg || '?').trim().charAt(0).toUpperCase() || '?';
+  return <div style={{ width: 34, height: 34, borderRadius: 10, background: 'color-mix(in srgb, var(--accent) 14%, transparent)', border: '1px solid var(--border-subtle)', display:'flex', alignItems:'center', justifyContent:'center', fontWeight: 900, fontSize: 14, color: 'var(--accent)', flexShrink: 0 }}>{letter}</div>;
+}
+
 interface Props { onInfoClick?: () => void; }
 
 function ShieldHeroIcon({ active }: { active: boolean }) {
@@ -208,14 +235,17 @@ export default function FirewallTab({ onInfoClick }: Props) {
                     borderColor: hasBlock ? 'color-mix(in srgb, var(--bad) 40%, transparent)' : undefined,
                   }}
                 >
-                  <div style={{ minWidth: 0, flex: 1 }}>
-                    <div style={{ fontWeight: 800, fontSize: 13.5, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', color: 'var(--text)' }}>
-                      {app.name}
+                  <div style={{ display:'flex', alignItems:'center', gap: 10, minWidth: 0, flex: 1 }}>
+                    <AppIcon pkg={app.packageName} name={app.name} />
+                    <div style={{ minWidth: 0, flex: 1 }}>
+                      <div style={{ fontWeight: 800, fontSize: 13.5, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', color: 'var(--text)' }}>
+                        {app.name}
+                      </div>
+                      <div style={{ fontSize: 11, color: 'var(--muted2)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', marginTop: 2 }}>
+                        {app.packageName}
+                      </div>
+                      {app.isSystem && <span className="chip" style={{ marginTop: 6, fontSize: 9.5 }}>Sistem</span>}
                     </div>
-                    <div style={{ fontSize: 11, color: 'var(--muted2)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', marginTop: 2 }}>
-                      {app.packageName}
-                    </div>
-                    {app.isSystem && <span className="chip" style={{ marginTop: 6, fontSize: 9.5 }}>Sistem</span>}
                   </div>
                   <div style={{ display: 'flex', gap: 6, flexShrink: 0 }}>
                     <button
