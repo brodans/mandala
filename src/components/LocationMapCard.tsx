@@ -1208,10 +1208,10 @@ export default function LocationMapCard() {
         <div style={{ display: 'grid', gap: 6, maxHeight: 220, overflowY: 'auto' }}>
           {waypoints.map((wp, idx) => (
             <div key={wp.id} style={{ display: 'flex', gap: 8, alignItems: 'center', padding: '7px 8px', borderRadius: 10, background: 'var(--surface)', border: '1px solid var(--border-subtle)' }}>
-              <div style={{ width: 22, height: 22, borderRadius: 999, background: idx === 0 ? '#22c55e' : idx === waypoints.length - 1 ? '#ef4444' : '#f59e0b', color: 'white', fontSize: 10, fontWeight: 800, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+              <button onClick={() => mapRef.current?.easeTo({ center: [wp.lng, wp.lat], zoom: Math.max(mapRef.current?.getZoom() ?? 15, 16) })} style={{ width: 22, height: 22, borderRadius: 999, background: idx === 0 ? '#22c55e' : idx === waypoints.length - 1 ? '#ef4444' : '#f59e0b', color: 'white', fontSize: 10, fontWeight: 800, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0, border: 'none', cursor: 'pointer' }} title="Fokus ke waypoint">
                 {idx === 0 ? 'A' : idx === waypoints.length - 1 ? 'B' : idx}
-              </div>
-              <div style={{ flex: 1, minWidth: 0 }}>
+              </button>
+              <div style={{ flex: 1, minWidth: 0, cursor: 'pointer' }} onClick={() => mapRef.current?.easeTo({ center: [wp.lng, wp.lat], zoom: Math.max(mapRef.current?.getZoom() ?? 15, 16) })}>
                 <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--text)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{wp.label || `WP${idx + 1}`}</div>
                 <div style={{ fontSize: 10.5, color: 'var(--muted)' }}>{wp.lat.toFixed(5)}, {wp.lng.toFixed(5)}</div>
               </div>
