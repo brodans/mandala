@@ -165,7 +165,225 @@ pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_notification::init())
         .plugin(tauri_plugin_opener::init())
-        .invoke_handler(tauri::generate_handler![get_platform, get_app_version, parse_vpn_config, validate_vpn_profile, analyze_wifi_channels])
+        .invoke_handler(tauri::generate_handler![get_platform, get_app_version, parse_vpn_config, validate_vpn_profile, analyze_wifi_channels, mandala_pair_start, mandala_pair_stop, mandala_pair_status])
         .run(tauri::generate_context!())
         .expect("error while running Mandala Net");
+}
+
+// ─── Mandala Pair native Rust transport ─────────────────────────────────────
+// The transport is intentionally independent from the web UI: HTTP serves the
+// compact pairing metadata and WebSocket carries signalling messages. Actual
+// file bytes remain end-to-end in the browser/WebView data channel.
+use std::sync::{Arc, Mutex, OnceLock};
+use tauri::Emitter;
+use tokio::sync::broadcast;
+use axum::{extract::{ws::{Message, WebSocket, WebSocketUpgrade}, Multipart, State}, response::IntoResponse, routing::{get, post}, Json, Router};
+
+#[derive(Clone)]
+struct PairState { events: broadcast::Sender<PairEvent>, app: tauri::AppHandle }
+#[derive(Clone, Debug)]
+enum PairPayload { Text(String), Binary(Vec<u8>) }
+#[derive(Clone, Debug)]
+struct PairEvent { sender: String, payload: PairPayload }
+static PAIR_RUNTIME: OnceLock<Mutex<Option<Arc<PairRuntime>>>> = OnceLock::new();
+struct PairRuntime { stop: broadcast::Sender<()>, port: u16, clients: Arc<std::sync::atomic::AtomicUsize>, max_clients: usize }
+
+#[derive(Debug, Serialize, Clone)]
+struct PairInfo { name: String, version: String, host: String, port: u16, primary_url: String, urls: Vec<String>, ws_url: String, https_required: bool }
+
+#[tauri::command]
+async fn mandala_pair_start(app: tauri::AppHandle, port: Option<u16>) -> Result<PairInfo, String> {
+    let port = port.unwrap_or(0);
+    let runtime_store = PAIR_RUNTIME.get_or_init(|| Mutex::new(None));
+    {
+        let guard = runtime_store.lock().map_err(|_| "Runtime lock rusak")?;
+        if guard.is_some() { return Err("Mandala Pair sudah aktif".into()); }
+    }
+    let listener = tokio::net::TcpListener::bind(("0.0.0.0", port)).await.map_err(|e| e.to_string())?;
+    let actual_port = listener.local_addr().map_err(|e| e.to_string())?.port();
+    let (events, _) = broadcast::channel::<PairEvent>(256);
+    let (stop, _) = broadcast::channel::<()>(1);
+    let clients = Arc::new(std::sync::atomic::AtomicUsize::new(0));
+    let state = PairState { events, app: app.clone() };
+    let app_handle = app.clone();
+    let info = pair_info(actual_port);
+    let max_clients = 64usize;
+    let runtime = Arc::new(PairRuntime { stop: stop.clone(), port: actual_port, clients: clients.clone(), max_clients });
+    {
+        let mut guard = runtime_store.lock().map_err(|_| "Runtime lock rusak")?;
+        *guard = Some(runtime);
+    }
+    tokio::spawn(async move {
+        let _ = app_handle.emit("mandala-pair-status", serde_json::json!({"running": true, "port": actual_port, "clients": 0}));
+        let app = Router::new()
+            .route("/health", get(|| async { Json(serde_json::json!({"ok": true})) }))
+            .route("/info", get(native_pair_info))
+            .route("/config", get(native_pair_config))
+            .route("/metrics", get(native_pair_metrics))
+            .route("/upload", post(pair_upload))
+            .route("/ws", get(pair_ws))
+            .with_state(state);
+        let mut shutdown = stop.subscribe();
+        let server = axum::serve(listener, app).with_graceful_shutdown(async move { let _ = shutdown.recv().await; });
+        let _ = server.await;
+        if let Some(store) = PAIR_RUNTIME.get() {
+            if let Ok(mut guard) = store.lock() { *guard = None; }
+        }
+        let _ = app_handle.emit("mandala-pair-status", serde_json::json!({"running": false, "port": actual_port, "clients": 0}));
+    });
+    Ok(info)
+}
+
+#[tauri::command]
+fn mandala_pair_stop() -> Result<(), String> {
+    let store = PAIR_RUNTIME.get_or_init(|| Mutex::new(None));
+    let runtime = store.lock().map_err(|_| "Runtime lock rusak")?.take();
+    if let Some(runtime) = runtime { let _ = runtime.stop.send(()); Ok(()) } else { Err("Mandala Pair belum aktif".into()) }
+}
+
+#[tauri::command]
+fn mandala_pair_status() -> serde_json::Value {
+    let runtime = PAIR_RUNTIME.get().and_then(|s| s.lock().ok()).and_then(|g| g.clone());
+    serde_json::json!({
+        "running": runtime.is_some(),
+        "port": runtime.as_ref().map(|r| r.port).unwrap_or(0),
+        "clients": runtime.as_ref().map(|r| r.clients.load(std::sync::atomic::Ordering::Relaxed)).unwrap_or(0),
+        "maxClients": runtime.as_ref().map(|r| r.max_clients).unwrap_or(64)
+    })
+}
+
+async fn native_pair_config() -> impl IntoResponse {
+    let max_clients = PAIR_RUNTIME.get()
+        .and_then(|store| store.lock().ok())
+        .and_then(|guard| guard.as_ref().map(|runtime| runtime.max_clients))
+        .unwrap_or(64);
+    Json(serde_json::json!({
+        "name": "Mandala Pair",
+        "transport": "native-rust",
+        "webrtc": true,
+        "websocket": true,
+        "maxMessageBytes": 1_048_576,
+        "maxClients": max_clients
+    }))
+}
+
+async fn native_pair_metrics() -> impl IntoResponse {
+    let (running, clients, max_clients, port) = PAIR_RUNTIME.get()
+        .and_then(|store| store.lock().ok())
+        .and_then(|guard| guard.as_ref().map(|runtime| (true, runtime.clients.load(std::sync::atomic::Ordering::Relaxed), runtime.max_clients, runtime.port)))
+        .unwrap_or((false, 0, 64, 0));
+    Json(serde_json::json!({ "running": running, "clients": clients, "maxClients": max_clients, "port": port }))
+}
+
+async fn native_pair_info() -> impl IntoResponse {
+    let port = PAIR_RUNTIME.get()
+        .and_then(|store| store.lock().ok())
+        .and_then(|guard| guard.as_ref().map(|runtime| runtime.port))
+        .unwrap_or(0);
+    let urls = local_ip_address::list_afinet_netifas()
+        .map(|interfaces| interfaces.into_iter()
+            .filter_map(|(_, ip)| if ip.is_ipv4() && !ip.is_loopback() { Some(format!("http://{ip}:{port}")) } else { None })
+            .collect::<Vec<_>>())
+        .unwrap_or_default();
+    let primary_url = urls.first().cloned().unwrap_or_else(|| format!("http://127.0.0.1:{port}"));
+    Json(serde_json::json!({
+        "name": "Mandala Pair",
+        "version": env!("CARGO_PKG_VERSION"),
+        "host": primary_url,
+        "port": port,
+        "primaryUrl": primary_url,
+        "urls": urls,
+        "wsUrl": primary_url.replacen("http://", "ws://", 1) + "/ws"
+    }))
+}
+
+async fn pair_upload(mut multipart: Multipart) -> impl IntoResponse {
+    let mut files = 0usize;
+    let mut bytes = 0u64;
+    while let Ok(Some(mut field)) = multipart.next_field().await {
+        while let Ok(Some(chunk)) = field.chunk().await {
+            bytes = bytes.saturating_add(chunk.len() as u64);
+            if bytes > 512 * 1024 * 1024 { return (axum::http::StatusCode::PAYLOAD_TOO_LARGE, Json(serde_json::json!({"ok": false, "error": "Total upload melebihi 512 MiB"}))); }
+        }
+        files += 1;
+    }
+    (axum::http::StatusCode::OK, Json(serde_json::json!({"ok": true, "files": files, "bytes": bytes, "stored": false, "message": "Upload diterima untuk sesi Pair; penyimpanan penerima belum diaktifkan."})))
+}
+
+async fn pair_ws(ws: WebSocketUpgrade, State(state): State<PairState>) -> impl IntoResponse {
+    ws.on_upgrade(move |socket| pair_socket(socket, state))
+}
+
+async fn pair_socket(mut socket: WebSocket, state: PairState) {
+    let mut rx = state.events.subscribe();
+    let client_id = uuid::Uuid::new_v4().to_string();
+    let runtime = PAIR_RUNTIME.get().and_then(|s| s.lock().ok()).and_then(|g| g.clone());
+    if let Some(runtime) = &runtime {
+        let current = runtime.clients.load(std::sync::atomic::Ordering::Relaxed);
+        if current >= runtime.max_clients {
+            let _ = socket.send(Message::Text(serde_json::json!({"type":"mandala-pair-busy","maxClients":runtime.max_clients}).to_string().into())).await;
+            let _ = socket.send(Message::Close(None)).await;
+            return;
+        }
+        runtime.clients.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        let _ = state.app.emit("mandala-pair-status", serde_json::json!({"running": true, "clients": current + 1, "port": runtime.port}));
+    }
+    let _guard = ClientGuard { runtime: runtime.clone(), app: state.app.clone() };
+    let _ = socket.send(Message::Text(serde_json::json!({"type":"mandala-pair-ready","clientId":client_id}).to_string().into())).await;
+    loop {
+        tokio::select! {
+            incoming = socket.recv() => {
+                match incoming {
+                    Some(Ok(Message::Text(text))) => {
+                        let message = text.to_string();
+                        if message.len() <= 1_048_576 { let _ = state.events.send(PairEvent { sender: client_id.clone(), payload: PairPayload::Text(message) }); }
+                    }
+                    Some(Ok(Message::Binary(bytes))) => {
+                        if bytes.len() <= 1_048_576 { let _ = state.events.send(PairEvent { sender: client_id.clone(), payload: PairPayload::Binary(bytes.to_vec()) }); }
+                    }
+                    Some(Ok(Message::Close(_))) | None => break,
+                    _ => {}
+                }
+            }
+            event = rx.recv() => {
+                if let Ok(event) = event {
+                    if event.sender != client_id {
+                        let message = match event.payload {
+                            PairPayload::Text(text) => Message::Text(text.into()),
+                            PairPayload::Binary(bytes) => Message::Binary(bytes.into()),
+                        };
+                        if socket.send(message).await.is_err() { break; }
+                    }
+                }
+            }
+        }
+    }
+}
+
+struct ClientGuard { runtime: Option<Arc<PairRuntime>>, app: tauri::AppHandle }
+impl Drop for ClientGuard {
+    fn drop(&mut self) {
+        if let Some(runtime) = &self.runtime {
+            let clients = runtime.clients.fetch_sub(1, std::sync::atomic::Ordering::Relaxed).saturating_sub(1);
+            let _ = self.app.emit("mandala-pair-status", serde_json::json!({"running": true, "clients": clients, "port": runtime.port}));
+        }
+    }
+}
+
+fn pair_info(port: u16) -> PairInfo {
+    let mut urls = Vec::new();
+    if let Ok(addrs) = local_ip_address::list_afinet_netifas() {
+        for (_, ip) in addrs { if ip.is_ipv4() && !ip.is_loopback() { urls.push(format!("http://{ip}:{port}")); } }
+    }
+    let primary_url = urls.first().cloned().unwrap_or_else(|| format!("http://127.0.0.1:{port}"));
+    PairInfo {
+        name: "Mandala Pair".into(),
+        version: env!("CARGO_PKG_VERSION").into(),
+        host: primary_url.clone(),
+        port,
+        ws_url: primary_url.replacen("http://", "ws://", 1) + "/ws",
+        primary_url,
+        urls,
+        https_required: false,
+    }
 }

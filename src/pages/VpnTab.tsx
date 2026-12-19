@@ -154,6 +154,12 @@ export default function VpnTab() {
 
   const connect = () => {
     if (!selected) { showAlert('Pilih atau buat profil VPN dulu.', { title: 'Profil Belum Ada' }); return; }
+    if (!bridge.isNativeAndroid()) {
+      setStatus(s => ({ ...s, running: false, state: 'error', profileName: selected.name, server: `${selected.server}:${selected.port}`, message: 'Engine OpenVPN native hanya tersedia di Android.' }));
+      showAlert('Profil berhasil disimpan, tetapi engine tunnel OpenVPN belum tersedia pada desktop/browser. Tidak ada koneksi palsu yang dibuat.', { title: 'Engine VPN Tidak Tersedia' });
+      pushLog(`Connect ditolak: engine native tidak tersedia (${selected.name})`);
+      return;
+    }
     bridge.vpnConnect({ name: selected.name, server: selected.server, port: selected.port, proto: selected.proto, username: selected.username, password: selected.password, config: selected.config });
     setStatus(s => ({ ...s, running: true, state: 'connecting', profileName: selected.name, server: `${selected.server}:${selected.port}`, message: 'Menghubungkan...' }));
     pushLog(`Connect diminta: ${selected.name} (${selected.server}:${selected.port}/${selected.proto})`);
@@ -234,7 +240,7 @@ export default function VpnTab() {
           </div>
         </div>
 
-        <div style={{ display:'grid', gridTemplateColumns:'repeat(4, minmax(0,1fr))', gap: 10, marginTop: 16 }}>
+        <div className="vpn-status-grid" style={{ display:'grid', gridTemplateColumns:'repeat(4, minmax(0,1fr))', gap: 10, marginTop: 16 }}>
           <Metric label="Durasi" value={fmtDur(status.durationSec || 0)} sub="Sesi aktif" />
           <Metric label="Download" value={fmtBytes(status.rxBytes || 0)} sub="RX" tone="var(--good)" />
           <Metric label="Upload" value={fmtBytes(status.txBytes || 0)} sub="TX" tone="var(--warn)" />

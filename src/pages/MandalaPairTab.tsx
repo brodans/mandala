@@ -46,6 +46,8 @@ export default function MandalaPairTab() {
   const [nativeRunning, setNativeRunning] = useState(false);
   const [nativeClients, setNativeClients] = useState(0);
   const [nativePort, setNativePort] = useState(0);
+  const [sending, setSending] = useState(false);
+  const uploadAbortRef = useRef<AbortController | null>(null);
   const [files, setFiles] = useState<File[]>([]);
   const [dragActive, setDragActive] = useState(false);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
@@ -99,10 +101,10 @@ export default function MandalaPairTab() {
     checkServer(serverUrl);
     const refreshNativeStatus = () => invoke<{ running: boolean; clients?: number; port?: number }>('mandala_pair_status')
       .then((result) => { setNativeRunning(!!result.running); setNativeClients(result.clients || 0); setNativePort(result.port || 0); })
-      .catch(() => { setNativeRunning(false); });
+      .catch(() => { setNativeRunning(false); setNativeClients(0); setNativePort(0); });
     refreshNativeStatus();
-    const nativeTimer = window.setInterval(refreshNativeStatus, 2500);
-    return () => window.clearInterval(nativeTimer);
+    const nativeTimer = window.setInterval(refreshNativeStatus, 10000);
+    return () => { window.clearInterval(nativeTimer); };
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   const startNativePair = async () => {
@@ -160,6 +162,25 @@ export default function MandalaPairTab() {
     setFiles((current) => [...current, ...next].slice(0, 50));
   };
   const totalBytes = files.reduce((sum, file) => sum + file.size, 0);
+  const sendFiles = async () => {
+    if (!files.length) return;
+    if (status !== 'online') { showToast('Hubungkan ke server Pair terlebih dahulu.', 'error'); return; }
+    const uploadUrl = `${effectiveShareUrl}/upload`;
+    setSending(true);
+    const controller = new AbortController();
+    uploadAbortRef.current = controller;
+    try {
+      const form = new FormData();
+      files.forEach((file) => form.append('files', file, file.name));
+      const response = await fetch(uploadUrl, { method: 'POST', body: form, signal: controller.signal });
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      showToast(`${files.length} file berhasil dikirim.`, 'success');
+      setFiles([]);
+    } catch (error) {
+      showToast(`Gagal mengirim file: ${error instanceof Error ? error.message : String(error)}`, 'error');
+    } finally { uploadAbortRef.current = null; setSending(false); }
+  };
+  const cancelUpload = () => { uploadAbortRef.current?.abort(); };
   const formatBytes = (bytes: number) => {
     if (bytes < 1024) return `${bytes} B`;
     if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
@@ -206,7 +227,7 @@ export default function MandalaPairTab() {
 
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 180px), 1fr))', gap: 10, marginTop: 14 }}>
           <Metric label="Status" value={statusLabel} sub={lastChecked ? `Dicek ${new Date(lastChecked).toLocaleTimeString()}` : 'Belum dicek'} tone={statusTone} />
-          <Metric label="Native Rust" value={nativeRunning ? 'Aktif' : 'Tidak aktif'} sub={nativeRunning ? `${nativeClients} perangkat • port ${nativePort}` : 'HTTP/WebSocket native'} tone={nativeRunning ? 'var(--good)' : 'var(--muted)'} />
+          <Metric label="Native Rust" value={nativeRunning ? 'Aktif' : 'Tidak aktif'} sub={nativeRunning ? `${nativeClients} perangkat • port ${nativePort || '-'}` : 'Server native belum aktif'} tone={nativeRunning ? 'var(--good)' : 'var(--muted)'} />
           <Metric label="Server URL" value={<span style={{ fontSize: 13, wordBreak: 'break-all' }}>{serverUrl}</span>} sub={info?.name || 'Mandala Pair'} />
         </div>
 
@@ -253,7 +274,11 @@ export default function MandalaPairTab() {
         {files.length > 0 && <div style={{ display: 'grid', gap: 8, marginTop: 12 }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: 12, color: 'var(--muted)' }}>
             <span>{files.length} file • {formatBytes(totalBytes)}</span>
-            <button className="btn-ghost" onClick={() => setFiles([])} style={{ padding: '5px 8px', display: 'inline-flex', gap: 5, alignItems: 'center' }}><X size={13} /> Bersihkan</button>
+            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+              <button className="btn-primary" disabled={sending || status !== 'online'} onClick={sendFiles} style={{ padding: '7px 10px' }}>{sending ? 'Mengirim...' : 'Kirim file'}</button>
+              {sending && <button className="btn-ghost" onClick={cancelUpload} style={{ padding: '7px 10px' }}>Batalkan</button>}
+              <button className="btn-ghost" onClick={() => setFiles([])} style={{ padding: '5px 8px', display: 'inline-flex', gap: 5, alignItems: 'center' }}><X size={13} /> Bersihkan</button>
+            </div>
           </div>
           {files.slice(0, 8).map((file, index) => <div key={`${file.name}-${file.lastModified}-${index}`} className="card-soft" style={{ padding: '9px 11px', display: 'flex', justifyContent: 'space-between', gap: 8, fontSize: 12 }}><span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{file.name}</span><span style={{ color: 'var(--muted2)', flex: '0 0 auto' }}>{formatBytes(file.size)}</span></div>)}
           {files.length > 8 && <div style={{ fontSize: 12, color: 'var(--muted2)', textAlign: 'center' }}>+{files.length - 8} file lainnya</div>}
