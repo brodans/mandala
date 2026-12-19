@@ -285,6 +285,17 @@ export default function VpnTab() {
         </div>
       </SectionCard>
 
+      <SectionCard title="Import / Paste Config .ovpn" icon={<FileUp size={16} color="var(--accent)" />}>
+        <div style={{ display:'grid', gap: 10 }}>
+          <div style={{ display:'flex', gap: 8, flexWrap:'wrap' }}>
+            <button className="btn-ghost" onClick={() => fileRef.current?.click()} style={{ padding:'8px 10px', display:'inline-flex', alignItems:'center', gap: 6 }}><FileUp size={14}/> Pilih File .ovpn</button>
+            <button className="btn-ghost" onClick={async () => { if (!configText.trim()) { showAlert('Tempel isi config .ovpn dulu di kolom bawah.', { title:'Config Kosong' }); return; } const p = await parseOvpn(name.trim() || 'Imported VPN', configText); setProfiles(prev => [p, ...prev]); setSelectedId(p.id); pushLog(`Config .ovpn diimpor dari teks: ${p.name}`); notify('Config VPN Diimpor', `${p.name} (${p.server}:${p.port}/${p.proto})`).catch(() => {}); }} style={{ padding:'8px 10px', display:'inline-flex', alignItems:'center', gap: 6 }}><Upload size={14}/> Import dari Teks</button>
+          </div>
+          <textarea className="input" value={configText} onChange={(e)=>setConfigText(e.target.value)} placeholder="Tempel isi file .ovpn di sini..." style={{ minHeight: 140, fontFamily:'ui-monospace,monospace', fontSize:12 }} />
+          <div style={{ fontSize: 11.5, color: 'var(--muted)', lineHeight: 1.7 }}>Mendukung import file <b style={{ color:'var(--text)' }}>.ovpn/.conf</b> atau paste config. Parser membaca <code>remote</code>/<code>proto</code>/<code>port</code> otomatis (Rust parser saat runtime Tauri).</div>
+        </div>
+      </SectionCard>
+
       <SectionCard title="Tambah Profil Manual" icon={<Plus size={16} color="var(--accent)" />}>
         <div style={{ display:'grid', gap: 10 }}>
           <div style={{ display:'grid', gridTemplateColumns:'repeat(2, minmax(0,1fr))', gap: 10 }}>
