@@ -1,3 +1,4 @@
+import CustomSelect from './CustomSelect';
 import { useState } from 'react';
 import { Download, Plus, ShieldCheck, Trash2, Upload } from 'lucide-react';
 import { useCallRules } from '../hooks/useCallRules';
@@ -60,10 +61,12 @@ export default function CallWhitelistPanel() {
       <div style={{ display: 'grid', gap: 8, marginBottom: 12 }}>
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
           <input className="input" placeholder="Contoh: 021* atau +62812..." value={pattern} onChange={(e) => setPattern(e.target.value)} style={{ flex: '1 1 180px' }} />
-          <select className="input" value={type} onChange={(e) => setType(e.target.value as 'allow' | 'block')} style={{ width: 120 }}>
-            <option value="block">Blokir</option>
-            <option value="allow">Izinkan</option>
-          </select>
+          <CustomSelect
+            value={type}
+            onChange={(v) => setType(v as 'allow' | 'block')}
+            options={[{value:'block',label:'Blokir'},{value:'allow',label:'Izinkan'}]}
+            style={{ width: 140, flex: '0 0 140px' }}
+          />
         </div>
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
           <input className="input" placeholder="Catatan (mis. Spam Telemarketing)" value={note} onChange={(e) => setNote(e.target.value)} style={{ flex: '1 1 200px' }} />

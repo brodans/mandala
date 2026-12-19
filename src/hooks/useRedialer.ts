@@ -1,3 +1,4 @@
+import { showAlert } from '../lib/uiDialog';
 import { useEffect, useState } from 'react';
 import type { RedialerState } from '../types';
 import { store, KEYS } from '../lib/storage';
@@ -28,7 +29,7 @@ export function useRedialer() {
   }, 1000, status !== 'IDLE' && status !== 'STOPPED');
 
   const start = () => {
-    if (!number.trim()) { alert('Masukkan nomor tujuan dulu.'); return; }
+    if (!number.trim()) { showAlert('Masukkan nomor tujuan dulu.', { title: 'Nomor Kosong' }); return; }
     bridge.startRedialer(number.trim(), delay, ring, maxRetries);
     setStatus('CALLING');
     setCallCount(1);

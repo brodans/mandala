@@ -1,3 +1,4 @@
+import CustomSelect from './CustomSelect';
 import { Gauge, Play, Server, Square } from 'lucide-react';
 import { SectionCard, Chip } from './ui';
 import SpeedGauge from './SpeedGauge';
@@ -22,9 +23,14 @@ export default function SpeedControlCard({ state, serverId, setServerId, servers
       <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', marginBottom: 16, alignItems: 'center' }}>
         <label style={{ display: 'flex', alignItems: 'center', gap: 8, flex: '1 1 220px' }}>
           <Server size={16} color="var(--muted)" />
-          <select className="input" value={serverId} onChange={(e) => setServerId(e.target.value)} disabled={running} style={{ padding: '10px 12px' }}>
-            {servers.map((s) => <option key={s.id} value={s.id}>{s.name} — {s.location}</option>)}
-          </select>
+          <div style={{ flex: 1, minWidth: 0 }}>
+            <CustomSelect
+              value={serverId}
+              onChange={setServerId}
+              disabled={running}
+              options={servers.map((s) => ({ value: s.id, label: `${s.name} — ${s.location}` }))}
+            />
+          </div>
         </label>
         {!running ? (
           <button className="btn-primary" onClick={onStart} style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}><Play size={16} /> Mulai Tes</button>

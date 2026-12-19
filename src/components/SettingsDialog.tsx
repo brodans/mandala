@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Download, Settings, Trash2, Upload, X, CheckCircle2, AlertCircle } from 'lucide-react';
 import { SectionCard, InfoNote } from './ui';
 import { clearAllSettings, exportSettings, importSettings, runDiagnostics, type DiagnosticResult } from '../lib/diagnostics';
+import { showConfirm } from '../lib/uiDialog';
 import { notify } from '../lib/notifications';
 import { isNativeAndroid, requestNotificationPermission } from '../lib/bridge';
 
@@ -54,8 +55,9 @@ export default function SettingsDialog({ onClose }: Props) {
     input.click();
   };
 
-  const doClear = () => {
-    if (!confirm('Hapus semua pengaturan lokal Mandala?')) return;
+  const doClear = async () => {
+    const ok = await showConfirm('Hapus semua pengaturan lokal Mandala?', { title: 'Hapus Pengaturan', confirmText: 'Hapus', cancelText: 'Batal', tone: 'danger' });
+    if (!ok) return;
     clearAllSettings();
     setMessage('Pengaturan lokal dihapus. Muat ulang aplikasi.');
   };

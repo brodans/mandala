@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { BookOpen, Globe, Network, RadioTower, Search, Server, Settings } from 'lucide-react';
 import { SectionCard, Metric, EmptyState, InfoNote } from '../components/ui';
+import CustomSelect from '../components/CustomSelect';
 import PingPanel from '../components/PingPanel';
 import DnsBenchmarkCard from '../components/DnsBenchmarkCard';
 import SubnetCalcCard from '../components/SubnetCalcCard';
@@ -98,9 +99,12 @@ export default function ToolsTab() {
           <SectionCard title="DNS Lookup (DoH Cloudflare)" icon={<Search size={16} color="var(--accent)" />}>
             <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
               <input className="input" value={domain} onChange={(e) => setDomain(e.target.value)} placeholder="domain.com" style={{ flex: '1 1 200px' }} />
-              <select className="input" value={dnsType} onChange={(e) => setDnsType(e.target.value)} style={{ width: 110 }}>
-                {['A', 'AAAA', 'CNAME', 'MX', 'TXT', 'NS'].map((t) => <option key={t} value={t}>{t}</option>)}
-              </select>
+              <CustomSelect
+                value={dnsType}
+                onChange={setDnsType}
+                options={['A','AAAA','CNAME','MX','TXT','NS'].map((t) => ({ value: t, label: t }))}
+                style={{ width: 130, flex: '0 0 130px' }}
+              />
               <button className="btn-primary" onClick={runDns} disabled={dnsLoading}>{dnsLoading ? 'Mencari...' : 'Lookup'}</button>
             </div>
             {dnsError && <div style={{ marginTop: 12, color: 'var(--bad)', fontSize: 13 }}>{dnsError}</div>}

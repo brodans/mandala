@@ -10,6 +10,7 @@ import DetailDialog from './components/DetailDialog';
 import SettingsDialog from './components/SettingsDialog';
 import ToastContainer from './components/ToastContainer';
 import AppFooterNote from './components/AppFooterNote';
+import UiDialogHost from './components/UiDialogHost';
 import DashboardTab from './pages/DashboardTab';
 import ForceTab from './pages/ForceTab';
 import CallScreenTab from './pages/CallScreenTab';
@@ -80,6 +81,7 @@ export default function App() {
 
       <TabBar active={tab} onChange={setTab} />
       <ToastContainer />
+      <UiDialogHost />
 
       {showDetail && <DetailDialog initialSection={detailSection} onClose={() => setShowDetail(false)} />}
       {showSettings && <SettingsDialog onClose={() => setShowSettings(false)} />}

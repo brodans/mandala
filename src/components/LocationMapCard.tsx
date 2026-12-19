@@ -20,6 +20,8 @@ import {
   openAppSettings,
 } from '../lib/bridge';
 import { notifyMockLocationStarted, notifyMockLocationStopped } from '../lib/notifications';
+import { showAlert } from '../lib/uiDialog';
+import CustomSelect from './CustomSelect';
 
 type Pt = { lat: number; lng: number };
 type Waypoint = Pt & { id: string; label?: string };
@@ -665,9 +667,9 @@ export default function LocationMapCard() {
 
   const goToCoordInput = () => {
     const m = coordInput.trim().match(/(-?\d+(?:\.\d+)?)\s*[,\s]\s*(-?\d+(?:\.\d+)?)/);
-    if (!m) { alert('Format koordinat: lat, lng (contoh: -6.175392, 106.827153)'); return; }
+    if (!m) { showAlert('Format koordinat: lat, lng (contoh: -6.175392, 106.827153)', { title: 'Format Koordinat' }); return; }
     const lat = parseFloat(m[1]); const lng = parseFloat(m[2]);
-    if (!Number.isFinite(lat) || !Number.isFinite(lng) || Math.abs(lat) > 90 || Math.abs(lng) > 180) { alert('Koordinat tidak valid.'); return; }
+    if (!Number.isFinite(lat) || !Number.isFinite(lng) || Math.abs(lat) > 90 || Math.abs(lng) > 180) { showAlert('Koordinat tidak valid.', { title: 'Koordinat Tidak Valid' }); return; }
     mapRef.current?.easeTo({ center: [lng, lat], zoom: 16 });
     setPos({ lat, lng });
     markerRef.current?.setLngLat([lng, lat]);
@@ -676,9 +678,9 @@ export default function LocationMapCard() {
 
   const addWaypointFromCoordInput = () => {
     const m = coordInput.trim().match(/(-?\d+(?:\.\d+)?)\s*[,\s]\s*(-?\d+(?:\.\d+)?)/);
-    if (!m) { alert('Format koordinat: lat, lng (contoh: -6.175392, 106.827153)'); return; }
+    if (!m) { showAlert('Format koordinat: lat, lng (contoh: -6.175392, 106.827153)', { title: 'Format Koordinat' }); return; }
     const lat = parseFloat(m[1]); const lng = parseFloat(m[2]);
-    if (!Number.isFinite(lat) || !Number.isFinite(lng) || Math.abs(lat) > 90 || Math.abs(lng) > 180) { alert('Koordinat tidak valid.'); return; }
+    if (!Number.isFinite(lat) || !Number.isFinite(lng) || Math.abs(lat) > 90 || Math.abs(lng) > 180) { showAlert('Koordinat tidak valid.', { title: 'Koordinat Tidak Valid' }); return; }
     setWaypoints(prev => [...prev, { id: uid(), lat, lng, label: `WP${prev.length + 1}` }]);
     mapRef.current?.easeTo({ center: [lng, lat], zoom: 16 });
   };
@@ -774,7 +776,7 @@ export default function LocationMapCard() {
   };
 
   const useMyLocationAsStart = () => {
-    if (!navigator.geolocation) { alert('Geolocation tidak tersedia.'); return; }
+    if (!navigator.geolocation) { showAlert('Geolocation tidak tersedia.', { title: 'Lokasi Tidak Tersedia' }); return; }
     navigator.geolocation.getCurrentPosition((g) => {
       const p = { lat: g.coords.latitude, lng: g.coords.longitude };
       setWaypoints(prev => {
@@ -784,7 +786,7 @@ export default function LocationMapCard() {
         return next;
       });
       mapRef.current?.easeTo({ center: [p.lng, p.lat], zoom: 16 });
-    }, (e) => alert(e.message || 'Gagal mendapatkan lokasi.'), { enableHighAccuracy: true, timeout: 10000 });
+    }, (e) => showAlert(e.message || 'Gagal mendapatkan lokasi.', { title: 'Gagal Lokasi' }), { enableHighAccuracy: true, timeout: 10000 });
   };
 
   const addWaypointFromCurrent = () => {
@@ -831,7 +833,7 @@ export default function LocationMapCard() {
 
   const toggleNativeMock = async () => {
     if (!isNativeAndroid()) {
-      alert('Mock lokasi native hanya tersedia di build Android Mandala Net. Di browser/desktop, simulasi visual tetap bisa dipakai.');
+      showAlert('Mock lokasi native hanya tersedia di build Android Mandala Net. Di browser/desktop, simulasi visual tetap bisa dipakai.', { title: 'Khusus Android' });
       return;
     }
     if (nativeActive) {
@@ -847,7 +849,7 @@ export default function LocationMapCard() {
         setNativeActive(true);
         notifyMockLocationStarted(`${start.lat.toFixed(5)}, ${start.lng.toFixed(5)}`);
       } else {
-        alert('Gagal memulai mock location native. Pastikan izin "Mock location app" di Developer Options mengarah ke Mandala Net.');
+        showAlert('Gagal memulai mock location native. Pastikan izin "Mock location app" di Developer Options mengarah ke Mandala Net.', { title: 'Mock Location Gagal' });
       }
     }
   };
@@ -1042,10 +1044,13 @@ export default function LocationMapCard() {
           <div style={{ marginTop: 12, paddingTop: 10, borderTop: '1px solid var(--border-subtle)' }}>
             <div style={{ fontSize: 11.5, fontWeight: 700, color: 'var(--text)', marginBottom: 8 }}>Rute Tersimpan / Preset</div>
             <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 8 }}>
-              <select className="input" defaultValue="" onChange={(e) => { if (e.target.value) { loadDemoRoute(e.target.value); e.currentTarget.value=''; } }} style={{ flex: '1 1 220px', minWidth: 160, padding: '8px 10px', fontSize: 12 }}>
-                <option value="">Muat rute demo...</option>
-                {DEMO_ROUTES.map(r => <option key={r.name} value={r.name}>{r.name}</option>)}
-              </select>
+              <CustomSelect
+                value=""
+                onChange={(v) => { if (v) loadDemoRoute(v); }}
+                placeholder="Muat rute demo..."
+                options={DEMO_ROUTES.map(r => ({ value: r.name, label: r.name }))}
+                style={{ flex: '1 1 220px', minWidth: 160 }}
+              />
             </div>
             <div style={{ fontSize: 11.5, fontWeight: 700, color: 'var(--text)', marginBottom: 8 }}>Simpan Rute Sendiri</div>
             <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
@@ -1053,12 +1058,13 @@ export default function LocationMapCard() {
               <button className="btn-ghost" onClick={saveCurrentRoute} style={{ padding: '7px 10px', fontSize: 11 }}>Simpan Rute</button>
             </div>
             <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 8 }}>
-              <select className="input" value={selectedSavedRoute} onChange={(e) => loadSavedRoute(e.target.value)} style={{ flex: '1 1 220px', minWidth: 160, padding: '8px 10px', fontSize: 12 }}>
-                <option value="">Pilih rute tersimpan...</option>
-                {savedRoutes.map(r => (
-                  <option key={r.id} value={r.id}>{r.name} ({r.waypoints.length} WP)</option>
-                ))}
-              </select>
+              <CustomSelect
+                value={selectedSavedRoute}
+                onChange={(v) => loadSavedRoute(v)}
+                placeholder="Pilih rute tersimpan..."
+                options={savedRoutes.map(r => ({ value: r.id, label: `${r.name} (${r.waypoints.length} WP)` }))}
+                style={{ flex: '1 1 220px', minWidth: 160 }}
+              />
               <button className="btn-ghost" onClick={deleteSavedRoute} disabled={!selectedSavedRoute} style={{ padding: '7px 10px', fontSize: 11, color: 'var(--bad)' }}>Hapus</button>
             </div>
             {notice && <div style={{ marginTop: 8, fontSize: 11, color: 'var(--good)' }}>{notice}</div>}

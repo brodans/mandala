@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { Calculator } from 'lucide-react';
 import { STREAMING_PROFILES, calculateMss, calculateTransferTime, convertSpeedFromMbps } from '../lib/bandwidth';
 import { Metric, Row, SectionCard } from './ui';
+import CustomSelect from './CustomSelect';
 
 export default function BandwidthCalcCard() {
   const [size, setSize] = useState(10);
@@ -25,11 +26,7 @@ export default function BandwidthCalcCard() {
         </label>
         <label style={{ display: 'grid', gap: 5 }}>
           <span style={{ fontSize: 11.5, fontWeight: 700, color: 'var(--muted)' }}>Satuan</span>
-          <select className="input" value={unit} onChange={(e) => setUnit(e.target.value as 'MB' | 'GB' | 'TB')}>
-            <option value="MB">MB</option>
-            <option value="GB">GB</option>
-            <option value="TB">TB</option>
-          </select>
+          <CustomSelect value={unit} onChange={(v) => setUnit(v as 'MB' | 'GB' | 'TB')} options={[{value:'MB',label:'MB'},{value:'GB',label:'GB'},{value:'TB',label:'TB'}]} />
         </label>
         <label style={{ display: 'grid', gap: 5 }}>
           <span style={{ fontSize: 11.5, fontWeight: 700, color: 'var(--muted)' }}>Kecepatan (Mbps)</span>

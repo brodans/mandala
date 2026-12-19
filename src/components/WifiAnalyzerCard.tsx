@@ -1,3 +1,4 @@
+import CustomSelect from './CustomSelect';
 import { useEffect, useMemo, useState } from 'react';
 import { Download, Radar, RefreshCw, Search, Wifi, Settings, MapPin } from 'lucide-react';
 import { SectionCard, EmptyState, Chip, Metric } from './ui';
@@ -113,16 +114,26 @@ export default function WifiAnalyzerCard() {
           <Search size={15} color="var(--muted2)" style={{ position:'absolute', left:12, top:12 }} />
           <input className="input" placeholder="Cari SSID / BSSID / channel..." value={query} onChange={e=>setQuery(e.target.value)} style={{ paddingLeft: 36 }} />
         </div>
-        <select className="input" value={band} onChange={e=>setBand(e.target.value as any)} style={{ width: 130 }}>
-          <option value="all">Semua Band</option>
-          <option value="2.4">2.4 GHz</option>
-          <option value="5">5 GHz</option>
-        </select>
-        <select className="input" value={sortBy} onChange={e=>setSortBy(e.target.value as any)} style={{ width: 150 }}>
-          <option value="rssi">Sort: Sinyal</option>
-          <option value="channel">Sort: Channel</option>
-          <option value="ssid">Sort: SSID</option>
-        </select>
+        <CustomSelect
+          value={band}
+          onChange={(v)=>setBand(v as any)}
+          options={[
+            { value: 'all', label: 'Semua Band' },
+            { value: '2.4', label: '2.4 GHz' },
+            { value: '5', label: '5 GHz' },
+          ]}
+          style={{ width: 150, flex: '0 0 150px' }}
+        />
+        <CustomSelect
+          value={sortBy}
+          onChange={(v)=>setSortBy(v as any)}
+          options={[
+            { value: 'rssi', label: 'Sort: Sinyal' },
+            { value: 'channel', label: 'Sort: Channel' },
+            { value: 'ssid', label: 'Sort: SSID' },
+          ]}
+          style={{ width: 160, flex: '0 0 160px' }}
+        />
       </div>
 
       {channelEntries.length > 0 && (

@@ -6,6 +6,7 @@
  */
 import type { SignalInfo, AppInfo, BlockedCall, BlockedAttempt, DeviceSnapshot, WifiNetwork } from '../types';
 import { defaultSignal } from '../types';
+import { showAlert } from './uiDialog';
 
 declare global {
   interface Window {
@@ -187,23 +188,23 @@ function fallbackDevice(): DeviceSnapshot {
 
 export function openNetworkSettings() {
   if (hasAndroid() && window.AndroidMandala?.openNetworkSettings) return window.AndroidMandala.openNetworkSettings();
-  alert('Pengaturan Seluler hanya tersedia di perangkat Android.');
+  showAlert('Pengaturan Seluler hanya tersedia di perangkat Android.', { title: 'Tidak Tersedia' });
 }
 export function openWifiSettings() {
   if (hasAndroid() && window.AndroidMandala?.openWifiSettings) return window.AndroidMandala.openWifiSettings();
-  alert('Pengaturan Wi-Fi hanya tersedia di perangkat Android.');
+  showAlert('Pengaturan Wi-Fi hanya tersedia di perangkat Android.', { title: 'Tidak Tersedia' });
 }
 export function openRadioInfo() {
   if (hasAndroid() && window.AndroidMandala?.openRadioInfo) return window.AndroidMandala.openRadioInfo();
-  alert('Menu Radio Info hanya tersedia di perangkat Android. Buka Settings > Network > Mobile Network di perangkat Anda.');
+  showAlert('Menu Radio Info hanya tersedia di perangkat Android. Buka Settings > Network > Mobile Network di perangkat Anda.', { title: 'Tidak Tersedia' });
 }
 export function openBatterySettings() {
   if (hasAndroid() && window.AndroidMandala?.openBatterySettings) return window.AndroidMandala.openBatterySettings();
-  alert('Pengaturan Baterai hanya tersedia di perangkat Android.');
+  showAlert('Pengaturan Baterai hanya tersedia di perangkat Android.', { title: 'Tidak Tersedia' });
 }
 export function requestCallScreenRole() {
   if (hasAndroid() && window.AndroidMandala?.requestCallScreenRole) return window.AndroidMandala.requestCallScreenRole();
-  alert('Peran Call Screening hanya tersedia di Android (Android 10+).');
+  showAlert('Peran Call Screening hanya tersedia di Android (Android 10+).', { title: 'Tidak Tersedia' });
 }
 export function isCallScreenRoleHeld(): boolean {
   if (hasAndroid() && window.AndroidMandala?.isCallScreenRoleHeld) return !!window.AndroidMandala.isCallScreenRoleHeld();
@@ -215,7 +216,7 @@ export function canDrawOverlays(): boolean {
 }
 export function pickContact() {
   if (hasAndroid() && window.AndroidMandala?.pickContact) return window.AndroidMandala.pickContact();
-  alert('Pemilih Kontak hanya tersedia di perangkat Android.');
+  showAlert('Pemilih Kontak hanya tersedia di perangkat Android.', { title: 'Tidak Tersedia' });
 }
 export function startFirewall() { if (hasAndroid() && window.AndroidMandala?.startFirewall) return window.AndroidMandala.startFirewall(); }
 export function stopFirewall() { if (hasAndroid() && window.AndroidMandala?.stopFirewall) return window.AndroidMandala.stopFirewall(); }
@@ -226,7 +227,7 @@ export function getBlockedDataStats(): Record<string, number> { if (hasAndroid()
 export function clearBlockedDataStats() { if (hasAndroid() && window.AndroidMandala?.clearBlockedDataStats) return window.AndroidMandala.clearBlockedDataStats(); }
 export function getBlockedAttempts(): BlockedAttempt[] { if (hasAndroid() && window.AndroidMandala?.getBlockedAttempts) return safeJson(window.AndroidMandala.getBlockedAttempts(), []); return []; }
 export function clearBlockedAttempts() { if (hasAndroid() && window.AndroidMandala?.clearBlockedAttempts) return window.AndroidMandala.clearBlockedAttempts(); }
-export function startRedialer(number: string, delay: number, ring: number, max: number) { if (hasAndroid() && window.AndroidMandala?.startRedialer) return window.AndroidMandala.startRedialer(number, delay, ring, max); alert(`Mode demo: akan menelepon ${number} (delay ${delay}s, ring ${ring}s, max ${max}x). Fitur ini aktif penuh di Android.`); }
+export function startRedialer(number: string, delay: number, ring: number, max: number) { if (hasAndroid() && window.AndroidMandala?.startRedialer) return window.AndroidMandala.startRedialer(number, delay, ring, max); showAlert(`Mode demo: akan menelepon ${number} (delay ${delay}s, ring ${ring}s, max ${max}x). Fitur ini aktif penuh di Android.`, { title: 'Mode Demo' }); }
 export function toggleRedialerPause() { if (hasAndroid() && window.AndroidMandala?.toggleRedialerPause) return window.AndroidMandala.toggleRedialerPause(); }
 export function stopRedialer() { if (hasAndroid() && window.AndroidMandala?.stopRedialer) return window.AndroidMandala.stopRedialer(); }
 export function getRedialerState() { if (hasAndroid() && window.AndroidMandala?.getRedialerState) return safeJson(window.AndroidMandala.getRedialerState(), null as any); return null; }
