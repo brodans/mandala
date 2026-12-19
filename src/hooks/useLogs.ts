@@ -4,6 +4,7 @@ import { store, KEYS } from '../lib/storage';
 import { getAppLogs, clearAppLogs } from '../lib/logs';
 import * as bridge from '../lib/bridge';
 import type { BlockedCall } from '../types';
+import { showConfirm } from '../lib/uiDialog';
 
 export type LogsSubTab = 'speed' | 'calls' | 'apps' | 'firewall';
 
@@ -32,7 +33,10 @@ export function useLogs() {
 
   useEffect(() => { refresh(); }, []);
 
-  const clearCurrent = () => {
+  const clearCurrent = async () => {
+    const labels: Record<LogsSubTab, string> = { speed: 'riwayat speed test', calls: 'log panggilan diblokir', apps: 'log aplikasi', firewall: 'statistik firewall' };
+    const ok = await showConfirm(`Hapus ${labels[tab]}?`, { title: 'Hapus Data', confirmText: 'Hapus', cancelText: 'Batal', tone: 'danger' });
+    if (!ok) return;
     if (tab === 'speed') { clearSpeedHistory(); setSpeed([]); }
     if (tab === 'calls') {
       store.set(KEYS.blockedCalls, []);

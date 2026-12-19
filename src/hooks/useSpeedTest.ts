@@ -4,6 +4,7 @@ import { store, KEYS } from '../lib/storage';
 import { SpeedTestEngine, defaultServers } from '../lib/speedtest';
 import { addSpeedHistory, getSpeedHistory, clearSpeedHistory, type SpeedHistoryEntry } from '../lib/speedHistory';
 import { notifySpeedTestDone } from '../lib/notifications';
+import { showConfirm } from '../lib/uiDialog';
 
 const initial: SpeedTestState = {
   phase: 'idle',
@@ -46,7 +47,9 @@ export function useSpeedTest() {
     setState((s) => ({ ...s, phase: 'idle', progress: 0, currentSpeedMbps: 0 }));
   };
 
-  const clearHistory = () => {
+  const clearHistory = async () => {
+    const ok = await showConfirm('Hapus semua riwayat speed test?', { title: 'Hapus Riwayat', confirmText: 'Hapus', cancelText: 'Batal', tone: 'danger' });
+    if (!ok) return;
     clearSpeedHistory();
     setHistory([]);
   };
