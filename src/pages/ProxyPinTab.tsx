@@ -4,7 +4,7 @@ import { PageHeader, SectionCard, InfoNote, Chip } from '../components/ui';
 import CustomSelect from '../components/CustomSelect';
 import { showAlert } from '../lib/uiDialog';
 
-type ToolId = 'proxy' | 'request' | 'history' | 'encode' | 'hash' | 'timestamp' | 'json' | 'regex' | 'diff' | 'url' | 'jwt' | 'ws';
+type ToolId = 'proxy' | 'request' | 'history' | 'encode' | 'hash' | 'timestamp' | 'json' | 'regex' | 'diff' | 'url' | 'jwt' | 'ws' | 'net';
 const toolTabs: { id: ToolId; label: string }[] = [
   { id: 'proxy', label: 'Proxy' },
   { id: 'request', label: 'Request' },
@@ -18,6 +18,7 @@ const toolTabs: { id: ToolId; label: string }[] = [
   { id: 'regex', label: 'Regex' },
   { id: 'diff', label: 'Diff' },
   { id: 'ws', label: 'WebSocket' },
+  { id: 'net', label: 'Net Check' },
 ];
 
 function useLocal<T>(key: string, initial: T) {
@@ -61,6 +62,9 @@ export default function ProxyPinTab() {
   const [wsLog, setWsLog] = useState<string[]>([]);
   const [wsConnected, setWsConnected] = useState(false);
   const wsRef = (globalThis as any).__mandalaWsRef || ((globalThis as any).__mandalaWsRef = { current: null as WebSocket | null });
+  const [netDomain, setNetDomain] = useState('google.com');
+  const [netOut, setNetOut] = useState('');
+  const [netBusy, setNetBusy] = useState(false);
   const diffRows = useMemo(() => simpleDiff(diffA, diffB), [diffA, diffB]);
   const filteredHistory = useMemo(() => history.filter(h => !filter || `${h.method} ${h.url} ${h.status}`.toLowerCase().includes(filter.toLowerCase())), [history, filter]);
 
@@ -132,6 +136,37 @@ export default function ProxyPinTab() {
     setWsLog(l => [`[${new Date().toLocaleTimeString()}] -> ${wsMsg}`, ...l].slice(0,200));
   };
   const wsDisconnect = () => { try { wsRef.current?.close(); } catch {} wsRef.current = null; setWsConnected(false); };
+
+  const runNetCheck = async () => {
+    setNetBusy(true);
+    const lines: string[] = [];
+    try {
+      const t0 = performance.now();
+      const r = await fetch(`https://dns.google/resolve?name=${encodeURIComponent(netDomain)}&type=A`);
+      const j: any = await r.json();
+      lines.push(`DNS A lookup: ${netDomain}`);
+      lines.push(`Status: ${j.Status}  (${Math.round(performance.now()-t0)} ms)`);
+      const answers = (j.Answer||[]).map((a:any)=>`${a.name} ${a.type} ${a.data} TTL=${a.TTL}`);
+      lines.push(...(answers.length?answers:['(no answer)']));
+    } catch (e:any) { lines.push(`DNS error: ${e?.message||e}`); }
+    try {
+      const t0 = performance.now();
+      const r = await fetch(`https://cloudflare-dns.com/dns-query?name=${encodeURIComponent(netDomain)}&type=AAAA`, { headers: { 'accept':'application/dns-json' } });
+      const j: any = await r.json();
+      lines.push('');
+      lines.push(`DNS AAAA (Cloudflare DoH): ${Math.round(performance.now()-t0)} ms`);
+      const answers = (j.Answer||[]).map((a:any)=>`${a.name} ${a.type} ${a.data}`);
+      lines.push(...(answers.length?answers:['(no AAAA)']));
+    } catch (e:any) { lines.push(`DoH AAAA error: ${e?.message||e}`); }
+    try {
+      const t0 = performance.now();
+      const r = await fetch(`https://${netDomain.replace(/^https?:\/\//,'')}/`, { method:'HEAD', mode:'no-cors' });
+      lines.push('');
+      lines.push(`HTTPS HEAD (no-cors): ${Math.round(performance.now()-t0)} ms, type=${r.type}`);
+    } catch (e:any) { lines.push(`HTTPS check: ${e?.message||e}`); }
+    setNetOut(lines.join('\n'));
+    setNetBusy(false);
+  };
 
   return (
     <div className="fade-in" style={{ display:'grid', gap: 16, minWidth: 0 }}>
@@ -343,6 +378,20 @@ export default function ProxyPinTab() {
             <div className="card-soft" style={{ padding: 10, maxHeight: 240, overflow:'auto', fontFamily:'ui-monospace,monospace', fontSize: 12, lineHeight: 1.7 }}>
               {wsLog.length === 0 ? <div style={{ color:'var(--muted)' }}>Belum ada log.</div> : wsLog.map((l,i)=><div key={i} style={{ whiteSpace:'pre-wrap', color:'var(--text)' }}>{l}</div>)}
             </div>
+          </div>
+        </SectionCard>
+      )}
+
+      {tool === 'net' && (
+        <SectionCard title="Network Check (DNS/HTTPS)" icon={<Globe2 size={16} color="var(--accent)" />} right={<Chip tone={netBusy ? 'var(--warn)' : 'var(--muted)'}>{netBusy ? 'Checking...' : 'Ready'}</Chip>}>
+          <div style={{ display:'grid', gap: 10 }}>
+            <div style={{ display:'flex', gap: 8, flexWrap:'wrap' }}>
+              <input className="input" style={{ flex:'1 1 220px' }} value={netDomain} onChange={e=>setNetDomain(e.target.value)} placeholder="domain.com" />
+              <button className="btn-primary" onClick={runNetCheck} disabled={netBusy}>{netBusy ? 'Checking...' : 'Check'}</button>
+              <button className="btn-ghost" onClick={()=>copyText(netOut)}>Copy</button>
+            </div>
+            <textarea className="input" readOnly style={{ minHeight: 220, fontFamily:'ui-monospace,monospace' }} value={netOut} placeholder="Hasil DNS/HTTPS check..." />
+            <InfoNote>Cek DNS (Google DoH + Cloudflare DoH) dan HTTPS HEAD timing. Berguna untuk troubleshooting jaringan/proxy.</InfoNote>
           </div>
         </SectionCard>
       )}
