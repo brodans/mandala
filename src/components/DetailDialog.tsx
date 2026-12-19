@@ -18,6 +18,11 @@ export default function DetailDialog({ initialSection = 0, onClose }: Props) {
   useEffect(() => {
     bridge.getDeviceSnapshot().then(setSnap).catch(() => {});
   }, []);
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [onClose]);
 
   return (
     <div
@@ -45,7 +50,11 @@ export default function DetailDialog({ initialSection = 0, onClose }: Props) {
         }}
         onClick={(e) => e.stopPropagation()}
       >
-        <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: 8 }}>
+        <div style={{ display: 'flex', alignItems:'center', justifyContent: 'space-between', gap: 10, marginBottom: 12 }}>
+          <div>
+            <div style={{ fontSize: 18, fontWeight: 900, color:'var(--text)' }}>Tentang & Panduan</div>
+            <div style={{ fontSize: 12, color:'var(--muted)', marginTop: 3 }}>Info aplikasi, panduan fitur, dan detail sistem.</div>
+          </div>
           <button className="btn-ghost" onClick={onClose} style={{ padding: 7 }} aria-label="Tutup">
             <X size={17} />
           </button>

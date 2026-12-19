@@ -24,6 +24,11 @@ export default function SettingsDialog({ onClose }: Props) {
   };
 
   useEffect(() => { run(); }, []);
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [onClose]);
 
   const doExport = () => {
     const json = exportSettings();
@@ -65,12 +70,12 @@ export default function SettingsDialog({ onClose }: Props) {
   return (
     <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,.6)', zIndex: 100, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }} onClick={onClose}>
       <div className="card fade-in" style={{ width: 'min(780px, 100%)', maxHeight: '88vh', overflow: 'auto', padding: 20 }} onClick={(e) => e.stopPropagation()}>
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, marginBottom: 14 }}>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, marginBottom: 14, paddingBottom: 14, borderBottom: '1px solid var(--border-subtle)' }}>
           <div>
-            <div style={{ fontSize: 20, fontWeight: 900, display: 'flex', alignItems: 'center', gap: 10 }}><Settings size={20} /> Pengaturan & Diagnostik</div>
-            <div style={{ color: 'var(--muted)', fontSize: 13, marginTop: 4 }}>Kelola pengaturan lokal dan cek status runtime.</div>
+            <div style={{ fontSize: 20, fontWeight: 900, display: 'flex', alignItems: 'center', gap: 10, color: 'var(--text)' }}><Settings size={20} color="var(--accent)" /> Pengaturan & Diagnostik</div>
+            <div style={{ color: 'var(--muted)', fontSize: 13, marginTop: 4 }}>Kelola pengaturan lokal, notifikasi, dan cek status runtime.</div>
           </div>
-          <button className="btn-ghost" onClick={onClose} style={{ padding: 8 }}><X size={18} /></button>
+          <button className="btn-ghost" onClick={onClose} style={{ padding: 8 }} aria-label="Tutup"><X size={18} /></button>
         </div>
 
         <div style={{ display: 'grid', gap: 16 }}>
@@ -87,7 +92,7 @@ export default function SettingsDialog({ onClose }: Props) {
                 setMessage(ok ? 'Notifikasi berhasil dikirim.' : 'Notifikasi tidak diizinkan / belum didukung di runtime ini.');
               }} style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>Tes Notifikasi</button>
             </div>
-            {message && <div style={{ marginTop: 12, fontSize: 12, color: 'var(--accent)' }}>{message}</div>}
+            {message && <div style={{ marginTop: 12, fontSize: 12, color: 'var(--accent)', background:'color-mix(in srgb, var(--accent) 10%, transparent)', border:'1px solid color-mix(in srgb, var(--accent) 25%, transparent)', padding:'10px 12px', borderRadius: 10 }}>{message}</div>}
           </div>
 
           <div className="card-soft" style={{ padding: 16 }}>
