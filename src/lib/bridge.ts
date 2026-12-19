@@ -19,6 +19,7 @@ declare global {
       getDeviceSnapshot?: () => string;
       openNetworkSettings?: () => void;
       openWifiSettings?: () => void;
+      openWifiPanel?: () => void;
       openRadioInfo?: () => void;
       requestPhonePermission?: () => void;
       requestLocationPermission?: () => void;
@@ -48,6 +49,9 @@ declare global {
       openBatterySettings?: () => void;
       getNetworkMode?: () => string;
       getWifiScan?: () => string;
+      getWifiRecoveryInfo?: () => string;
+      setWifiEnabled?: (enabled: boolean) => string;
+      reconnectWifi?: () => string;
       shareText?: (text: string) => void;
       saveImageBase64?: (fileName: string, base64DataUrl: string) => string;
       getPlatform?: () => string;
@@ -213,6 +217,114 @@ export function openNetworkSettings() {
 export function openWifiSettings() {
   if (hasAndroid() && window.AndroidMandala?.openWifiSettings) return window.AndroidMandala.openWifiSettings();
   showAlert('Pengaturan Wi-Fi hanya tersedia di perangkat Android.', { title: 'Tidak Tersedia' });
+}
+export function openWifiPanel(): boolean {
+  if (hasAndroid() && window.AndroidMandala?.openWifiPanel) {
+    window.AndroidMandala.openWifiPanel();
+    return true;
+  }
+  showAlert('Panel Wi-Fi sistem hanya tersedia di perangkat Android.', { title: 'Tidak Tersedia' });
+  return false;
+}
+
+// ─── Wi-Fi Recovery & Diagnostics (native Android, inspired by wifi.py recovery) ───
+export interface WifiRecoveryInfo {
+  wifiEnabled: boolean;
+  airplaneMode: boolean;
+  connectedWifi: boolean;
+  connectedCellular: boolean;
+  internetCapable: boolean;
+  validated: boolean;
+  captivePortal: boolean;
+  metered: boolean;
+  activeTransport: string;
+  ssid: string;
+  bssid: string;
+  rssi: number;
+  linkSpeed: number;
+  frequency: number;
+  channel: number;
+  ipAddresses: string[];
+  gateway: string;
+  dnsServers: string[];
+  interfaceName: string;
+  domains: string;
+  mobileDataEnabled: boolean;
+  locationPermission: boolean;
+  sdkInt: number;
+  timestamp: number;
+  error?: string;
+}
+
+export interface WifiRecoveryActionResult {
+  ok: boolean;
+  message: string;
+}
+
+export function isWifiRecoveryNative(): boolean {
+  return hasAndroid() && !!window.AndroidMandala?.getWifiRecoveryInfo;
+}
+
+export function getWifiRecoveryInfo(): WifiRecoveryInfo | null {
+  if (!hasAndroid() || !window.AndroidMandala?.getWifiRecoveryInfo) return null;
+  const raw = safeJson<Partial<WifiRecoveryInfo> | null>(window.AndroidMandala.getWifiRecoveryInfo(), null);
+  if (!raw) return null;
+  if (raw.error) {
+    return {
+      wifiEnabled: false, airplaneMode: false, connectedWifi: false, connectedCellular: false,
+      internetCapable: false, validated: false, captivePortal: false, metered: false,
+      activeTransport: 'none', ssid: '', bssid: '', rssi: -127, linkSpeed: 0, frequency: 0, channel: 0,
+      ipAddresses: [], gateway: '', dnsServers: [], interfaceName: '', domains: '',
+      mobileDataEnabled: false, locationPermission: false, sdkInt: 0, timestamp: Date.now(),
+      error: String(raw.error),
+    };
+  }
+  return {
+    wifiEnabled: !!raw.wifiEnabled,
+    airplaneMode: !!raw.airplaneMode,
+    connectedWifi: !!raw.connectedWifi,
+    connectedCellular: !!raw.connectedCellular,
+    internetCapable: !!raw.internetCapable,
+    validated: !!raw.validated,
+    captivePortal: !!raw.captivePortal,
+    metered: !!raw.metered,
+    activeTransport: String(raw.activeTransport || 'none'),
+    ssid: String(raw.ssid || ''),
+    bssid: String(raw.bssid || ''),
+    rssi: Number.isFinite(Number(raw.rssi)) ? Number(raw.rssi) : -127,
+    linkSpeed: Number(raw.linkSpeed) || 0,
+    frequency: Number(raw.frequency) || 0,
+    channel: Number(raw.channel) || 0,
+    ipAddresses: Array.isArray(raw.ipAddresses) ? raw.ipAddresses.map(String) : [],
+    gateway: String(raw.gateway || ''),
+    dnsServers: Array.isArray(raw.dnsServers) ? raw.dnsServers.map(String) : [],
+    interfaceName: String(raw.interfaceName || ''),
+    domains: String(raw.domains || ''),
+    mobileDataEnabled: !!raw.mobileDataEnabled,
+    locationPermission: !!raw.locationPermission,
+    sdkInt: Number(raw.sdkInt) || 0,
+    timestamp: Number(raw.timestamp) || Date.now(),
+  };
+}
+
+export function setWifiEnabledNative(enabled: boolean): WifiRecoveryActionResult {
+  if (hasAndroid() && window.AndroidMandala?.setWifiEnabled) {
+    return safeJson<WifiRecoveryActionResult>(
+      window.AndroidMandala.setWifiEnabled(enabled),
+      { ok: false, message: 'Respons native tidak valid.' },
+    );
+  }
+  return { ok: false, message: 'Kontrol Wi-Fi native hanya tersedia di perangkat Android.' };
+}
+
+export function reconnectWifiNative(): WifiRecoveryActionResult {
+  if (hasAndroid() && window.AndroidMandala?.reconnectWifi) {
+    return safeJson<WifiRecoveryActionResult>(
+      window.AndroidMandala.reconnectWifi(),
+      { ok: false, message: 'Respons native tidak valid.' },
+    );
+  }
+  return { ok: false, message: 'Sambung ulang Wi-Fi native hanya tersedia di perangkat Android.' };
 }
 export function openRadioInfo() {
   if (hasAndroid() && window.AndroidMandala?.openRadioInfo) return window.AndroidMandala.openRadioInfo();

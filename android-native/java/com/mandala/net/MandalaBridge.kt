@@ -409,6 +409,186 @@ class MandalaBridge(private val activity: Activity) {
     @JavascriptInterface
     fun openWifiSettings() { runUi { safeStart(Intent(Settings.ACTION_WIFI_SETTINGS)) } }
 
+    private fun openWifiPanelInternal() {
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                val panel = Intent(Settings.Panel.ACTION_WIFI)
+                panel.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                activity.startActivity(panel)
+                return
+            }
+        } catch (_: Exception) {}
+        safeStart(Intent(Settings.ACTION_WIFI_SETTINGS))
+    }
+
+    @JavascriptInterface
+    fun openWifiPanel() { runUi { openWifiPanelInternal() } }
+
+    /**
+     * Native Wi-Fi recovery/diagnostic snapshot (inspired by wifi.py recovery
+     * helpers): adapter state, link properties, DNS/gateway, validation &
+     * captive portal flags. Read-only and permission-gated by the OS.
+     */
+    @JavascriptInterface
+    fun getWifiRecoveryInfo(): String {
+        return try {
+            val o = JSONObject()
+            val wm = activity.applicationContext.getSystemService(Context.WIFI_SERVICE) as? android.net.wifi.WifiManager
+            val cm = activity.applicationContext.getSystemService(Context.CONNECTIVITY_SERVICE) as? android.net.ConnectivityManager
+
+            val wifiEnabled = try { wm?.isWifiEnabled ?: false } catch (_: Exception) { false }
+            o.put("wifiEnabled", wifiEnabled)
+
+            val airplane = try {
+                Settings.Global.getInt(activity.contentResolver, Settings.Global.AIRPLANE_MODE_ON, 0) == 1
+            } catch (_: Exception) { false }
+            o.put("airplaneMode", airplane)
+
+            val active = try { cm?.activeNetwork } catch (_: Exception) { null }
+            val caps = if (active != null) try { cm?.getNetworkCapabilities(active) } catch (_: Exception) { null } else null
+            val lp = if (active != null) try { cm?.getLinkProperties(active) } catch (_: Exception) { null } else null
+
+            val connectedWifi = caps?.hasTransport(android.net.NetworkCapabilities.TRANSPORT_WIFI) == true
+            val connectedCell = caps?.hasTransport(android.net.NetworkCapabilities.TRANSPORT_CELLULAR) == true
+            o.put("connectedWifi", connectedWifi)
+            o.put("connectedCellular", connectedCell)
+            o.put("internetCapable", caps?.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_INTERNET) == true)
+            o.put("validated", caps?.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_VALIDATED) == true)
+            val captive = try {
+                caps?.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_CAPTIVE_PORTAL) == true
+            } catch (_: Exception) { false }
+            o.put("captivePortal", captive)
+            o.put("metered", try { cm?.isActiveNetworkMetered ?: false } catch (_: Exception) { false })
+            o.put("activeTransport", if (connectedWifi) "wifi" else if (connectedCell) "cellular" else if (active != null) "other" else "none")
+
+            var ssid = ""
+            var bssid = ""
+            var rssi = -127
+            var linkSpeed = 0
+            var frequency = 0
+            try {
+                @Suppress("DEPRECATION")
+                val info = wm?.connectionInfo
+                if (info != null) {
+                    @Suppress("DEPRECATION")
+                    val rawSsid = info.ssid ?: ""
+                    if (rawSsid != "<unknown ssid>") ssid = rawSsid.trim().trim('"')
+                    @Suppress("DEPRECATION")
+                    val rawBssid = info.bssid ?: ""
+                    if (rawBssid != "02:00:00:00:00:00") bssid = rawBssid
+                    rssi = info.rssi
+                    linkSpeed = info.linkSpeed
+                    frequency = info.frequency
+                }
+            } catch (_: Exception) {}
+            o.put("ssid", ssid)
+            o.put("bssid", bssid)
+            o.put("rssi", rssi)
+            o.put("linkSpeed", linkSpeed)
+            o.put("frequency", frequency)
+            o.put("channel", frequencyToChannel(frequency))
+
+            val ips = JSONArray()
+            var gateway = ""
+            var iface = ""
+            var domains = ""
+            val dns = JSONArray()
+            try {
+                if (lp != null) {
+                    iface = lp.interfaceName ?: ""
+                    for (la in lp.linkAddresses) {
+                        val addr = la.address?.hostAddress
+                        if (!addr.isNullOrEmpty()) ips.put(addr)
+                    }
+                    for (r in lp.routes) {
+                        if (r.isDefaultRoute) {
+                            val gw = r.gateway?.hostAddress
+                            if (!gw.isNullOrEmpty()) { gateway = gw; break }
+                        }
+                    }
+                    for (d in lp.dnsServers) {
+                        val host = d?.hostAddress
+                        if (!host.isNullOrEmpty()) dns.put(host)
+                    }
+                    domains = lp.domains ?: ""
+                }
+            } catch (_: Exception) {}
+            o.put("ipAddresses", ips)
+            o.put("gateway", gateway)
+            o.put("dnsServers", dns)
+            o.put("interfaceName", iface)
+            o.put("domains", domains)
+
+            try {
+                val tm = activity.applicationContext.getSystemService(Context.TELEPHONY_SERVICE) as? android.telephony.TelephonyManager
+                var dataEnabled = false
+                if (tm != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                    dataEnabled = try { tm.isDataEnabled } catch (_: Exception) { false }
+                }
+                o.put("mobileDataEnabled", dataEnabled)
+            } catch (_: Exception) { o.put("mobileDataEnabled", false) }
+
+            val fineLocation = try {
+                activity.checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
+            } catch (_: Exception) { false }
+            o.put("locationPermission", fineLocation)
+            o.put("sdkInt", Build.VERSION.SDK_INT)
+            o.put("timestamp", System.currentTimeMillis())
+            o.toString()
+        } catch (e: Exception) {
+            "{\"error\":${JSONObject.quote(e.message ?: "unknown")}}"
+        }
+    }
+
+    @JavascriptInterface
+    fun setWifiEnabled(enabled: Boolean): String {
+        return try {
+            val wm = activity.applicationContext.getSystemService(Context.WIFI_SERVICE) as? android.net.wifi.WifiManager
+            if (wm == null) {
+                "{\"ok\":false,\"message\":\"WifiManager tidak tersedia.\"}"
+            } else {
+                @Suppress("DEPRECATION")
+                val current = try { wm.isWifiEnabled } catch (_: Exception) { false }
+                if (current == enabled) {
+                    val msg = if (enabled) "Wi-Fi sudah aktif." else "Wi-Fi sudah nonaktif."
+                    "{\"ok\":true,\"message\":${JSONObject.quote(msg)}}"
+                } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                    // Android 10+ melarang aplikasi mengubah state Wi-Fi secara langsung.
+                    runUi { openWifiPanelInternal() }
+                    "{\"ok\":false,\"message\":\"Android 10+ membatasi toggle Wi-Fi dari aplikasi. Panel Wi-Fi sistem dibuka; ubah dari sana.\"}"
+                } else {
+                    @Suppress("DEPRECATION")
+                    val changed = wm.setWifiEnabled(enabled)
+                    val msg = if (changed) {
+                        if (enabled) "Permintaan mengaktifkan Wi-Fi dikirim." else "Permintaan menonaktifkan Wi-Fi dikirim."
+                    } else {
+                        "Sistem menolak perubahan Wi-Fi. Coba melalui panel Wi-Fi."
+                    }
+                    "{\"ok\":$changed,\"message\":${JSONObject.quote(msg)}}"
+                }
+            }
+        } catch (e: Exception) {
+            "{\"ok\":false,\"message\":${JSONObject.quote(e.message ?: "Gagal mengubah state Wi-Fi.")}}"
+        }
+    }
+
+    @JavascriptInterface
+    fun reconnectWifi(): String {
+        return try {
+            val wm = activity.applicationContext.getSystemService(Context.WIFI_SERVICE) as? android.net.wifi.WifiManager
+            if (wm == null) {
+                "{\"ok\":false,\"message\":\"WifiManager tidak tersedia.\"}"
+            } else {
+                @Suppress("DEPRECATION")
+                val ok = wm.reconnect()
+                val msg = if (ok) "Permintaan sambung ulang Wi-Fi dikirim." else "Sistem menolak sambung ulang; coba panel Wi-Fi."
+                "{\"ok\":$ok,\"message\":${JSONObject.quote(msg)}}"
+            }
+        } catch (e: Exception) {
+            "{\"ok\":false,\"message\":${JSONObject.quote(e.message ?: "Gagal menyambung ulang Wi-Fi.")}}"
+        }
+    }
+
     @JavascriptInterface
     fun openRadioInfo() { runUi {
         val intents = listOf(

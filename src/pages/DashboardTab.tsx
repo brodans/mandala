@@ -5,6 +5,9 @@ import type { SignalInfo, TabId } from '../types';
 import { dbmToPercent } from '../lib/format';
 import { SectionCard, Row, Chip, EmptyState, PageHeader } from '../components/ui';
 import WifiAnalyzerCard from '../components/WifiAnalyzerCard';
+import WifiPostureAudit from '../components/WifiPostureAudit';
+import HandshakeAnalyzerCard from '../components/HandshakeAnalyzerCard';
+import WifiRecoveryCard from '../components/WifiRecoveryCard';
 import WifiWidgetCard from '../components/WifiWidgetCard';
 import SignalStatsBanner from '../components/SignalStatsBanner';
 import SignalBandBadge from '../components/SignalBandBadge';
@@ -172,7 +175,7 @@ export default function DashboardTab({ signal: s, onNavigate, onInfoClick }: Pro
     { id: 'wifi', label: 'Info Wi-Fi' },
     ...(s.isDualSim ? [{ id: 'dualsim' as const, label: 'Dual SIM Info' }] : []),
     { id: 'towers', label: 'Menara Seluler' },
-    { id: 'analyzer', label: 'Wi‑Fi Analyzer' },
+    { id: 'analyzer', label: 'Wi‑Fi Analyzer & Audit' },
   ];
 
   return (
@@ -439,7 +442,9 @@ export default function DashboardTab({ signal: s, onNavigate, onInfoClick }: Pro
       {section === 'analyzer' && (
         <div className="fade-in" style={{ display: 'grid', gap: 16 }}>
           <WifiAnalyzerCard />
-          <WifiWidgetCard />
+          <WifiPostureAudit />
+          <HandshakeAnalyzerCard />
+          <WifiRecoveryCard />
         </div>
       )}
     </div>

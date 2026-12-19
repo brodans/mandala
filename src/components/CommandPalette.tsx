@@ -30,7 +30,7 @@ interface Destination {
 }
 
 const DESTINATIONS: Destination[] = [
-  { id: 'signal', label: 'Sinyal & Dashboard', description: 'Monitor sinyal, Wi‑Fi Analyzer, seluler & jaringan', keywords: 'signal sinyal wifi analyzer seluler tower dashboard monitor', icon: Signal },
+  { id: 'signal', label: 'Sinyal & Dashboard', description: 'Monitor sinyal, Wi‑Fi Analyzer, seluler & jaringan', keywords: 'signal sinyal wifi analyzer seluler tower dashboard monitor audit keamanan handshake wps evil twin recovery fluxion', icon: Signal },
   { id: 'force', label: 'Force Network', description: 'Paksa mode jaringan, band, dan pengaturan radio', keywords: 'force network 4g 5g lte wcdma band radio', icon: Zap },
   { id: 'call', label: 'Call Screening', description: 'Blokir panggilan dan whitelist kontak', keywords: 'call panggilan telepon blokir spam screening', icon: Phone },
   { id: 'redial', label: 'Auto Redial', description: 'Panggilan ulang otomatis dengan jeda & batas', keywords: 'redial panggil ulang otomatis repeat call', icon: RefreshCw },
