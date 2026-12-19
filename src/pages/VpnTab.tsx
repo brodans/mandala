@@ -223,9 +223,9 @@ export default function VpnTab() {
           </div>
           <div style={{ display:'flex', gap: 8, flexWrap:'wrap' }}>
             {!connected ? (
-              <button className="btn-primary" onClick={connect} style={{ display:'inline-flex', alignItems:'center', gap: 8 }}><Play size={16} /> Connect</button>
+              <button className="btn-primary" onClick={connect} style={{ display:'inline-flex', alignItems:'center', gap: 8, minWidth: 140, justifyContent:'center' }}><Play size={16} /> Connect</button>
             ) : (
-              <button className="btn-danger" onClick={disconnect} style={{ display:'inline-flex', alignItems:'center', gap: 8, padding:'10px 16px' }}><Square size={16} /> Disconnect</button>
+              <button className="btn-danger" onClick={disconnect} style={{ display:'inline-flex', alignItems:'center', gap: 8, padding:'10px 16px', minWidth: 140, justifyContent:'center' }}><Square size={16} /> Disconnect</button>
             )}
           </div>
         </div>
@@ -237,6 +237,7 @@ export default function VpnTab() {
           <Metric label="Profil" value={profiles.length} sub="Tersimpan" />
         </div>
         {status.message && <div style={{ marginTop: 12, fontSize: 12, color: 'var(--muted)' }}>{status.message}</div>}
+        {connected && <div style={{ marginTop: 8, fontSize: 11.5, color: 'var(--good)' }}>Ikon VPN aktif muncul di status bar Android selama sesi terhubung.</div>}
       </div>
 
       <SectionCard title="Profil VPN" icon={<Globe size={16} color="var(--accent)" />} right={
