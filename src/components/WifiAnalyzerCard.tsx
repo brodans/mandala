@@ -26,7 +26,7 @@ import {
 } from '../lib/wifiAnalysis';
 import { analyzeChannels } from '../lib/wifiEngine';
 
-type ViewId = 'ap' | 'graph' | 'rating' | 'time' | 'vendor';
+type ViewId = 'ap' | 'graph' | 'rating' | 'time' | 'vendor' | 'compare';
 type SortKey = 'signal' | 'ssid' | 'channel' | 'security';
 type BandKey = 'all' | '2.4' | '5' | '6';
 
@@ -48,6 +48,8 @@ export default function WifiAnalyzerCard() {
   const [snapshots, setSnapshots] = useState<{ts:number; count:number; best:string; bestRssi:number}[]>(() => { try { return JSON.parse(localStorage.getItem('mandala_wifi_snaps')||'[]'); } catch { return []; } });
   const lastScanRef = useRef<number>(0);
   const [nativeRatings, setNativeRatings] = useState<{ sig: string; list: ChannelRating[]; native: boolean } | null>(null);
+  const [cmpA, setCmpA] = useState('');
+  const [cmpB, setCmpB] = useState('');
 
   const refresh = async () => {
     setLoading(true);
@@ -271,6 +273,7 @@ export default function WifiAnalyzerCard() {
               ['rating','Channel Rating'],
               ['time','Time Graph'],
               ['vendor','Vendor/OUI'],
+              ['compare','Compare AP'],
             ] as [ViewId,string][]).map(([id,label]) => (
               <button key={id} className={`pill-tab ${view===id?'active':''}`} onClick={() => setView(id)}>{label}</button>
             ))}
@@ -484,6 +487,60 @@ export default function WifiAnalyzerCard() {
           </div>
         )}
 
+        {view === 'compare' && (() => {
+          const keyOf = (n: WifiRow) => n.bssid || `${n.ssid}|${n.frequency}`;
+          const options = filtered.map((n) => ({ value: keyOf(n), label: `${n.ssid || '(hidden)'} • ${n.bssid} • ${n._ch || '-'}` }));
+          if (filtered.length < 2) return <EmptyState text="Butuh minimal 2 AP untuk dibandingkan. Ubah filter atau scan ulang." />;
+          const a = filtered.find((n) => keyOf(n) === cmpA) || filtered[0];
+          const b = filtered.find((n) => keyOf(n) === cmpB) || filtered[1] || filtered[0];
+          const rowsCmp: { label: string; va: string; vb: string; better?: 'a' | 'b' | 'same' }[] = [
+            { label: 'SSID', va: a.ssid || '(hidden)', vb: b.ssid || '(hidden)' },
+            { label: 'BSSID', va: a.bssid || '-', vb: b.bssid || '-' },
+            { label: 'Vendor', va: a._vendor || '-', vb: b._vendor || '-' },
+            { label: 'RSSI', va: `${a.rssi} dBm`, vb: `${b.rssi} dBm`, better: a.rssi === b.rssi ? 'same' : a.rssi > b.rssi ? 'a' : 'b' },
+            { label: 'Kualitas', va: `${a._score}%`, vb: `${b._score}%`, better: a._score === b._score ? 'same' : a._score > b._score ? 'a' : 'b' },
+            { label: 'Band', va: bandLabel(a.frequency), vb: bandLabel(b.frequency) },
+            { label: 'Channel', va: `CH ${a._ch || '-'}`, vb: `CH ${b._ch || '-'}` },
+            { label: 'Frequency', va: `${a.frequency} MHz`, vb: `${b.frequency} MHz` },
+            { label: 'Bandwidth', va: a.bandwidth || channelWidth(a.frequency), vb: b.bandwidth || channelWidth(b.frequency) },
+            { label: 'Keamanan', va: `${a._sec.label} (${a._sec.score}/4)`, vb: `${b._sec.label} (${b._sec.score}/4)`, better: a._sec.score === b._sec.score ? 'same' : a._sec.score > b._sec.score ? 'a' : 'b' },
+            { label: 'Estimasi Jarak', va: a._dist, vb: b._dist },
+          ];
+          const winsA = rowsCmp.filter((r) => r.better === 'a').length;
+          const winsB = rowsCmp.filter((r) => r.better === 'b').length;
+          const colorFor = (side: 'a' | 'b') => (r: { better?: 'a' | 'b' | 'same' }) => r.better === side ? 'var(--good)' : r.better && r.better !== 'same' ? 'var(--muted)' : 'var(--text)';
+          return (
+            <div className="card-soft" style={{ padding: 12, display:'grid', gap: 12 }}>
+              <div style={{ fontSize: 13, fontWeight: 800, color:'var(--text)' }}>Bandingkan Dua Access Point</div>
+              <div style={{ display:'grid', gridTemplateColumns:'repeat(auto-fit, minmax(min(100%,220px),1fr))', gap: 10 }}>
+                <label style={{ display:'grid', gap: 6 }}>
+                  <span style={{ fontSize: 11, color:'var(--muted)', fontWeight: 700 }}>AP A</span>
+                  <CustomSelect value={keyOf(a)} onChange={(v) => setCmpA(v)} options={options} />
+                </label>
+                <label style={{ display:'grid', gap: 6 }}>
+                  <span style={{ fontSize: 11, color:'var(--muted)', fontWeight: 700 }}>AP B</span>
+                  <CustomSelect value={keyOf(b)} onChange={(v) => setCmpB(v)} options={options} />
+                </label>
+              </div>
+              <div style={{ display:'grid', gridTemplateColumns:'1.1fr 1fr 1fr', gap: 8, fontSize: 12 }}>
+                <div style={{ color:'var(--muted)', fontWeight: 700 }}>Metrik</div>
+                <div style={{ color:'var(--accent)', fontWeight: 800, wordBreak:'break-word' }}>{a.ssid || '(hidden)'}</div>
+                <div style={{ color:'var(--accent)', fontWeight: 800, wordBreak:'break-word' }}>{b.ssid || '(hidden)'}</div>
+                {rowsCmp.map((r) => (
+                  <div key={r.label} style={{ display:'contents' }}>
+                    <div style={{ color:'var(--muted)', padding:'6px 0', borderTop:'1px solid var(--border-subtle)' }}>{r.label}</div>
+                    <div style={{ padding:'6px 0', borderTop:'1px solid var(--border-subtle)', color: colorFor('a')(r), fontWeight: r.better === 'a' ? 800 : 600, wordBreak:'break-word' }}>{r.va}{r.better === 'a' ? ' ✓' : ''}</div>
+                    <div style={{ padding:'6px 0', borderTop:'1px solid var(--border-subtle)', color: colorFor('b')(r), fontWeight: r.better === 'b' ? 800 : 600, wordBreak:'break-word' }}>{r.vb}{r.better === 'b' ? ' ✓' : ''}</div>
+                  </div>
+                ))}
+              </div>
+              <div className="card-soft" style={{ padding: 10, fontSize: 12, color:'var(--text)' }}>
+                Kesimpulan: <b style={{ color: winsA === winsB ? 'var(--muted)' : winsA > winsB ? 'var(--good)' : 'var(--warn)' }}>{winsA === winsB ? 'Seimbang' : winsA > winsB ? `${a.ssid || a.bssid} unggul (${winsA}–${winsB})` : `${b.ssid || b.bssid} unggul (${winsB}–${winsA})`}</b> berdasarkan sinyal, kualitas, dan keamanan.
+              </div>
+            </div>
+          );
+        })()}
+
         {view === 'vendor' && (
           <div className="card-soft" style={{ padding: 12, display:'grid', gap: 10 }}>
             <div style={{ fontSize: 13, fontWeight: 800, color:'var(--text)' }}>Vendor / OUI Lookup</div>
@@ -518,7 +575,7 @@ export default function WifiAnalyzerCard() {
         )}
 
         <div style={{ fontSize: 11, color: 'var(--muted)', lineHeight: 1.7 }}>
-          Fitur: scan AP, filter band/keamanan/RSSI, sort, grafik channel, rating channel, time graph riwayat RSSI, detail AP, estimasi jarak, vendor/OUI lookup, export CSV/JSON, copy/share, snapshot scan. Pada Android, hasil SSID/BSSID lengkap bergantung pada izin Lokasi dan Wi‑Fi/GPS aktif.
+          Fitur: scan AP, filter band/keamanan/RSSI, sort, grafik channel, rating channel, time graph riwayat RSSI, detail AP, estimasi jarak, vendor/OUI lookup, bandingkan AP, export CSV/JSON, copy/share, snapshot scan. Pada Android, hasil SSID/BSSID lengkap bergantung pada izin Lokasi dan Wi‑Fi/GPS aktif.
         </div>
       </div>
     </SectionCard>
