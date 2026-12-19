@@ -1,15 +1,18 @@
 import { useEffect, useMemo, useState } from 'react';
-import { ArrowLeftRight, Binary, Braces, Clock, Code2, Copy, Globe2, Hash, Link2, Play, RefreshCw, Search, Send, Settings2, Trash2 } from 'lucide-react';
+import { ArrowLeftRight, Binary, Braces, Clock, Copy, Download, Globe2, Hash, History, Link2, Play, RefreshCw, Search, Send, Settings2, Trash2, Wand2 } from 'lucide-react';
 import { PageHeader, SectionCard, InfoNote, Chip } from '../components/ui';
 import CustomSelect from '../components/CustomSelect';
 import { showAlert } from '../lib/uiDialog';
 
-type ToolId = 'proxy' | 'request' | 'encode' | 'hash' | 'timestamp' | 'json' | 'regex' | 'diff';
+type ToolId = 'proxy' | 'request' | 'history' | 'encode' | 'hash' | 'timestamp' | 'json' | 'regex' | 'diff' | 'url' | 'jwt';
 const toolTabs: { id: ToolId; label: string }[] = [
   { id: 'proxy', label: 'Proxy' },
   { id: 'request', label: 'Request' },
+  { id: 'history', label: 'History' },
+  { id: 'url', label: 'URL Parse' },
   { id: 'encode', label: 'Encode/Decode' },
   { id: 'hash', label: 'Hash' },
+  { id: 'jwt', label: 'JWT' },
   { id: 'timestamp', label: 'Timestamp' },
   { id: 'json', label: 'JSON' },
   { id: 'regex', label: 'Regex' },
@@ -24,40 +27,16 @@ function useLocal<T>(key: string, initial: T) {
   return [v, setV] as const;
 }
 
-function copyText(text: string) {
-  navigator.clipboard?.writeText(text).catch(() => {});
-}
-
+function copyText(text: string) { navigator.clipboard?.writeText(text).catch(() => {}); }
 function b64Encode(s: string) { try { return btoa(unescape(encodeURIComponent(s))); } catch { return 'Error: input tidak valid untuk Base64'; } }
-function b64Decode(s: string) { try { return decodeURIComponent(escape(atob(s))); } catch { return 'Error: Base64 tidak valid'; } }
+function b64Decode(s: string) { try { return decodeURIComponent(escape(atob(s.replace(/-/g,'+').replace(/_/g,'/')))); } catch { return 'Error: Base64 tidak valid'; } }
 function toHex(s: string) { return Array.from(new TextEncoder().encode(s)).map(b => b.toString(16).padStart(2,'0')).join(' '); }
-function fromHex(s: string) {
-  try {
-    const clean = s.replace(/[^0-9a-fA-F]/g,'');
-    if (clean.length % 2 !== 0) return 'Error: hex tidak valid';
-    const bytes = new Uint8Array(clean.match(/.{1,2}/g)!.map(x => parseInt(x,16)));
-    return new TextDecoder().decode(bytes);
-  } catch { return 'Error: hex tidak valid'; }
-}
+function fromHex(s: string) { try { const clean = s.replace(/[^0-9a-fA-F]/g,''); if (clean.length % 2 !== 0) return 'Error: hex tidak valid'; const bytes = new Uint8Array(clean.match(/.{1,2}/g)!.map(x => parseInt(x,16))); return new TextDecoder().decode(bytes); } catch { return 'Error: hex tidak valid'; } }
+async function digest(algo: 'SHA-1'|'SHA-256'|'SHA-384'|'SHA-512', text: string) { const buf = await crypto.subtle.digest(algo, new TextEncoder().encode(text)); return Array.from(new Uint8Array(buf)).map(b=>b.toString(16).padStart(2,'0')).join(''); }
+function simpleDiff(a: string, b: string) { const al=a.split('\n'); const bl=b.split('\n'); const max=Math.max(al.length,bl.length); const out:{t:'same'|'add'|'del'; l:string}[]=[]; for(let i=0;i<max;i++){ const x=al[i], y=bl[i]; if(x===y) out.push({t:'same',l:x??''}); else if(x===undefined) out.push({t:'add',l:y??''}); else if(y===undefined) out.push({t:'del',l:x??''}); else { out.push({t:'del',l:x}); out.push({t:'add',l:y}); } } return out; }
+function uuidv4() { return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, c => { const r = Math.random()*16|0; const v = c==='x'?r:(r&0x3|0x8); return v.toString(16); }); }
 
-async function digest(algo: 'SHA-1'|'SHA-256'|'SHA-384'|'SHA-512', text: string) {
-  const buf = await crypto.subtle.digest(algo, new TextEncoder().encode(text));
-  return Array.from(new Uint8Array(buf)).map(b=>b.toString(16).padStart(2,'0')).join('');
-}
-
-function simpleDiff(a: string, b: string) {
-  const al = a.split('\n'); const bl = b.split('\n');
-  const max = Math.max(al.length, bl.length);
-  const out: {t:'same'|'add'|'del'|'chg'; l:string}[] = [];
-  for (let i=0;i<max;i++) {
-    const x = al[i]; const y = bl[i];
-    if (x === y) out.push({t:'same', l: x ?? ''});
-    else if (x === undefined) out.push({t:'add', l: y ?? ''});
-    else if (y === undefined) out.push({t:'del', l: x ?? ''});
-    else { out.push({t:'del', l:x}); out.push({t:'add', l:y}); }
-  }
-  return out;
-}
+type HistItem = { id:string; ts:number; method:string; url:string; status:string; ms:number; headers:string; body:string; reqHeaders:string; reqBody:string };
 
 export default function ProxyPinTab() {
   const [tool, setTool] = useState<ToolId>('proxy');
@@ -65,6 +44,8 @@ export default function ProxyPinTab() {
   const [req, setReq] = useLocal('mandala_proxy_req', { method:'GET', url:'https://httpbin.org/get', headers:'{\n  "Accept": "application/json"\n}', body:'' });
   const [resp, setResp] = useState<{status:string; time:number; headers:string; body:string}>({status:'-', time:0, headers:'', body:''});
   const [loadingReq, setLoadingReq] = useState(false);
+  const [history, setHistory] = useLocal<HistItem[]>('mandala_proxy_history', [] as any);
+  const [filter, setFilter] = useState('');
 
   const [encIn, setEncIn] = useState(''); const [encOut, setEncOut] = useState('');
   const [hashIn, setHashIn] = useState(''); const [hashAlgo, setHashAlgo] = useState<'SHA-1'|'SHA-256'|'SHA-384'|'SHA-512'>('SHA-256'); const [hashOut, setHashOut] = useState('');
@@ -72,8 +53,10 @@ export default function ProxyPinTab() {
   const [jsonIn, setJsonIn] = useState('{"hello":"mandala","ok":true}'); const [jsonOut, setJsonOut] = useState('');
   const [regexPattern, setRegexPattern] = useState('(\\d+)'); const [regexFlags, setRegexFlags] = useState('g'); const [regexText, setRegexText] = useState('ID 12345 dan 67890'); const [regexOut, setRegexOut] = useState('');
   const [diffA, setDiffA] = useState('foo\nbar\nbaz'); const [diffB, setDiffB] = useState('foo\nbar2\nbaz\nnew'); 
-
+  const [urlIn, setUrlIn] = useState('https://example.com/path?name=mandala&id=1'); const [urlOut, setUrlOut] = useState('');
+  const [jwtIn, setJwtIn] = useState(''); const [jwtOut, setJwtOut] = useState('');
   const diffRows = useMemo(() => simpleDiff(diffA, diffB), [diffA, diffB]);
+  const filteredHistory = useMemo(() => history.filter(h => !filter || `${h.method} ${h.url} ${h.status}`.toLowerCase().includes(filter.toLowerCase())), [history, filter]);
 
   const sendRequest = async () => {
     setLoadingReq(true);
@@ -87,40 +70,46 @@ export default function ProxyPinTab() {
       const text = await r.text();
       const h: string[] = [];
       r.headers.forEach((v,k)=>h.push(`${k}: ${v}`));
-      setResp({ status: `${r.status} ${r.statusText}`, time: Math.round(performance.now()-t0), headers: h.join('\n') || '(tidak tersedia / dibatasi CORS)', body: text.slice(0, 200000) });
+      const next = { status: `${r.status} ${r.statusText}`, time: Math.round(performance.now()-t0), headers: h.join('\n') || '(tidak tersedia / dibatasi CORS)', body: text.slice(0, 200000) };
+      setResp(next);
+      setHistory(prev => [{ id: String(Date.now())+Math.random(), ts: Date.now(), method:req.method, url:req.url, status: next.status, ms: next.time, headers: next.headers, body: next.body, reqHeaders:req.headers, reqBody:req.body }, ...(prev||[])].slice(0,100) as any);
     } catch (e:any) {
-      setResp({ status: 'ERROR', time: Math.round(performance.now()-t0), headers: '', body: String(e?.message || e) });
+      const err = { status: 'ERROR', time: Math.round(performance.now()-t0), headers: '', body: String(e?.message || e) };
+      setResp(err);
+      setHistory(prev => [{ id: String(Date.now())+Math.random(), ts: Date.now(), method:req.method, url:req.url, status: err.status, ms: err.time, headers:'', body: err.body, reqHeaders:req.headers, reqBody:req.body }, ...(prev||[])].slice(0,100) as any);
     } finally { setLoadingReq(false); }
   };
 
   const doHash = async () => { try { setHashOut(await digest(hashAlgo, hashIn)); } catch (e:any) { setHashOut('Error: ' + (e?.message||e)); } };
-  const doTs = () => {
-    const raw = tsIn.trim();
-    if (!raw) return setTsOut('');
-    const n = Number(raw);
-    if (!Number.isFinite(n)) return setTsOut('Input tidak valid');
-    const ms = raw.length <= 10 ? n * 1000 : n;
-    const d = new Date(ms);
-    setTsOut(`ISO: ${d.toISOString()}\nLocal: ${d.toLocaleString()}\nUnix (s): ${Math.floor(d.getTime()/1000)}\nUnix (ms): ${d.getTime()}`);
-  };
+  const doTs = () => { const raw = tsIn.trim(); if (!raw) return setTsOut(''); const n = Number(raw); if (!Number.isFinite(n)) return setTsOut('Input tidak valid'); const ms = raw.length <= 10 ? n * 1000 : n; const d = new Date(ms); setTsOut(`ISO: ${d.toISOString()}\nLocal: ${d.toLocaleString()}\nUnix (s): ${Math.floor(d.getTime()/1000)}\nUnix (ms): ${d.getTime()}`); };
   const doJson = () => { try { setJsonOut(JSON.stringify(JSON.parse(jsonIn), null, 2)); } catch (e:any) { setJsonOut('JSON tidak valid: ' + (e?.message||e)); } };
-  const doRegex = () => {
+  const doRegex = () => { try { const re = new RegExp(regexPattern, regexFlags); const matches: string[] = []; if (re.global) { let m: RegExpExecArray | null; while ((m = re.exec(regexText)) !== null) { matches.push(JSON.stringify(m)); if (m[0] === '') re.lastIndex++; } } else { const m = regexText.match(re); if (m) matches.push(JSON.stringify(m)); } setRegexOut(matches.length ? matches.join('\n') : '(tidak ada match)'); } catch (e:any) { setRegexOut('Regex error: ' + (e?.message||e)); } };
+  const doUrl = () => {
     try {
-      const re = new RegExp(regexPattern, regexFlags);
-      const matches: string[] = [];
-      if (re.global) {
-        let m: RegExpExecArray | null;
-        while ((m = re.exec(regexText)) !== null) { matches.push(JSON.stringify(m)); if (m[0] === '') re.lastIndex++; }
-      } else {
-        const m = regexText.match(re); if (m) matches.push(JSON.stringify(m));
-      }
-      setRegexOut(matches.length ? matches.join('\n') : '(tidak ada match)');
-    } catch (e:any) { setRegexOut('Regex error: ' + (e?.message||e)); }
+      const u = new URL(urlIn);
+      const params: string[] = [];
+      u.searchParams.forEach((v,k)=>params.push(`${k} = ${v}`));
+      setUrlOut([`origin: ${u.origin}`,`protocol: ${u.protocol}`,`host: ${u.host}`,`pathname: ${u.pathname}`,`hash: ${u.hash}`,`search: ${u.search}`,'', 'Query Params:', ...(params.length?params:['(none)'])].join('\n'));
+    } catch (e:any) { setUrlOut('URL tidak valid: ' + (e?.message||e)); }
+  };
+  const doJwt = () => {
+    try {
+      const parts = jwtIn.trim().split('.');
+      if (parts.length < 2) throw new Error('Format JWT tidak valid');
+      const decode = (p:string) => JSON.parse(b64Decode(p.replace(/-/g,'+').replace(/_/g,'/')) || '{}');
+      const header = decode(parts[0]);
+      const payload = decode(parts[1]);
+      setJwtOut(JSON.stringify({ header, payload, signature: parts[2] || '' }, null, 2));
+    } catch (e:any) { setJwtOut('JWT decode error: ' + (e?.message||e)); }
+  };
+  const exportHistory = () => {
+    const blob = new Blob([JSON.stringify(history, null, 2)], { type: 'application/json' });
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `mandala-proxy-history-${Date.now()}.json`; a.click(); URL.revokeObjectURL(a.href);
   };
 
   return (
     <div className="fade-in" style={{ display:'grid', gap: 16, minWidth: 0 }}>
-      <PageHeader icon={<Globe2 size={20} />} title="ProxyPin Toolbox" subtitle="Toolkit proxy/network/debug (config proxy, request, encode, hash, timestamp, JSON, regex, diff) — fungsional dan ringan." right={<Chip tone="var(--accent)">Tools</Chip>} />
+      <PageHeader icon={<Globe2 size={20} />} title="ProxyPin Toolbox" subtitle="Toolkit network/debug (proxy config, request composer, history, parser, encode/hash/JWT/JSON/regex/diff) — praktis dan stabil." right={<Chip tone="var(--accent)">Tools</Chip>} />
 
       <div className="card" style={{ padding: 12 }}>
         <div style={{ display:'flex', gap: 8, flexWrap:'wrap' }}>
@@ -141,8 +130,9 @@ export default function ProxyPinTab() {
             <div style={{ display:'flex', gap: 8, flexWrap:'wrap' }}>
               <button className={proxy.enabled ? 'btn-danger' : 'btn-primary'} onClick={()=>setProxy(p=>({...p, enabled:!p.enabled}))}>{proxy.enabled ? 'Nonaktifkan' : 'Aktifkan / Simpan'}</button>
               <button className="btn-ghost" onClick={()=>copyText(`${proxy.host}:${proxy.port}`)}>Copy Host:Port</button>
+              <button className="btn-ghost" onClick={()=>copyText(`export HTTP_PROXY=http://${proxy.host}:${proxy.port}\nexport HTTPS_PROXY=http://${proxy.host}:${proxy.port}`)}>Copy Env</button>
             </div>
-            <InfoNote>Config proxy disimpan lokal (host/port/type/bypass). Untuk capture HTTPS MITM penuh seperti ProxyPin desktop/mobile, dibutuhkan engine proxy native khusus; modul ini fokus ke toolbox & konfigurasi yang stabil.</InfoNote>
+            <InfoNote>Config proxy disimpan lokal. Untuk capture HTTPS/MITM penuh seperti ProxyPin native, perlu engine proxy native terpisah; toolbox ini fokus pada utilitas network/debug yang stabil di Mandala.</InfoNote>
           </div>
         </SectionCard>
       )}
@@ -161,8 +151,46 @@ export default function ProxyPinTab() {
               <div style={{ fontSize:12, color:'var(--muted)' }}>Status: <b style={{ color:'var(--text)' }}>{resp.status}</b></div>
               <label style={{ display:'grid', gap: 6 }}><span style={{ fontSize:12, color:'var(--muted)', fontWeight:700 }}>Response Headers</span><textarea className="input" readOnly style={{ minHeight: 90, fontFamily:'ui-monospace,monospace' }} value={resp.headers} /></label>
               <label style={{ display:'grid', gap: 6 }}><span style={{ fontSize:12, color:'var(--muted)', fontWeight:700 }}>Response Body</span><textarea className="input" readOnly style={{ minHeight: 180, fontFamily:'ui-monospace,monospace' }} value={resp.body} /></label>
-              <div><button className="btn-ghost" onClick={()=>copyText(resp.body)} style={{ padding:'8px 10px', display:'inline-flex', alignItems:'center', gap: 6 }}><Copy size={14}/> Copy Body</button></div>
+              <div style={{ display:'flex', gap:8, flexWrap:'wrap' }}>
+                <button className="btn-ghost" onClick={()=>copyText(resp.body)} style={{ padding:'8px 10px', display:'inline-flex', alignItems:'center', gap: 6 }}><Copy size={14}/> Copy Body</button>
+                <button className="btn-ghost" onClick={()=>copyText(`curl -X ${req.method} '${req.url}'`)} style={{ padding:'8px 10px', display:'inline-flex', alignItems:'center', gap: 6 }}><Copy size={14}/> Copy cURL (simple)</button>
+              </div>
             </div>
+          </div>
+        </SectionCard>
+      )}
+
+      {tool === 'history' && (
+        <SectionCard title="Request History" icon={<History size={16} color="var(--accent)" />} right={<div style={{display:'flex',gap:8}}><button className="btn-ghost" onClick={exportHistory} style={{ padding:'7px 10px' }}><Download size={14}/> Export</button><button className="btn-ghost" onClick={()=>setHistory([] as any)} style={{ padding:'7px 10px' }}><Trash2 size={14}/> Clear</button></div>}>
+          <div style={{ display:'grid', gap: 10 }}>
+            <input className="input" placeholder="Filter history..." value={filter} onChange={e=>setFilter(e.target.value)} />
+            {filteredHistory.length === 0 ? <div style={{ color:'var(--muted)', fontSize:13, padding:12 }}>Belum ada history.</div> : (
+              <div style={{ display:'grid', gap: 8 }}>
+                {filteredHistory.slice(0,50).map(h => (
+                  <button key={h.id} className="card-soft" style={{ padding: 10, textAlign:'left', cursor:'pointer' }} onClick={() => { setReq(r=>({...r, method:h.method, url:h.url, headers:h.reqHeaders || r.headers, body:h.reqBody || ''})); setResp({status:h.status,time:h.ms,headers:h.headers,body:h.body}); setTool('request'); }}>
+                    <div style={{ display:'flex', justifyContent:'space-between', gap:8, flexWrap:'wrap' }}>
+                      <div style={{ fontWeight:800, color:'var(--text)', fontSize:12 }}><span style={{ color:'var(--accent)' }}>{h.method}</span> <span style={{ wordBreak:'break-all' }}>{h.url}</span></div>
+                      <div style={{ fontSize:11, color:'var(--muted)' }}>{h.status} • {h.ms}ms</div>
+                    </div>
+                    <div style={{ fontSize:11, color:'var(--muted2)', marginTop:4 }}>{new Date(h.ts).toLocaleString()}</div>
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+        </SectionCard>
+      )}
+
+      {tool === 'url' && (
+        <SectionCard title="URL Parser" icon={<Link2 size={16} color="var(--accent)" />}>
+          <div style={{ display:'grid', gap:10 }}>
+            <input className="input" value={urlIn} onChange={e=>setUrlIn(e.target.value)} placeholder="https://..." />
+            <div style={{ display:'flex', gap:8, flexWrap:'wrap' }}>
+              <button className="btn-primary" onClick={doUrl}>Parse URL</button>
+              <button className="btn-ghost" onClick={()=>{ try { const u=new URL(urlIn); setUrlIn(u.origin + u.pathname); } catch(e:any){ showAlert(String(e?.message||e),{title:'URL'});} }}>Strip Query</button>
+              <button className="btn-ghost" onClick={()=>copyText(urlOut)}><Copy size={14}/> Copy</button>
+            </div>
+            <textarea className="input" readOnly style={{ minHeight: 180, fontFamily:'ui-monospace,monospace' }} value={urlOut} />
           </div>
         </SectionCard>
       )}
@@ -193,8 +221,23 @@ export default function ProxyPinTab() {
               <div style={{ width: 180 }}><CustomSelect value={hashAlgo} onChange={v=>setHashAlgo(v as any)} options={['SHA-1','SHA-256','SHA-384','SHA-512'].map(x=>({value:x,label:x}))} /></div>
               <button className="btn-primary" onClick={doHash}>Generate Hash</button>
               <button className="btn-ghost" onClick={()=>copyText(hashOut)}><Copy size={14}/> Copy</button>
+              <button className="btn-ghost" onClick={()=>setHashOut(uuidv4())}><Wand2 size={14}/> UUID v4</button>
             </div>
             <input className="input" readOnly value={hashOut} style={{ fontFamily:'ui-monospace,monospace' }} placeholder="Hash output..." />
+          </div>
+        </SectionCard>
+      )}
+
+      {tool === 'jwt' && (
+        <SectionCard title="JWT Decode" icon={<Braces size={16} color="var(--accent)" />}>
+          <div style={{ display:'grid', gap: 10 }}>
+            <textarea className="input" style={{ minHeight: 100, fontFamily:'ui-monospace,monospace' }} value={jwtIn} onChange={e=>setJwtIn(e.target.value)} placeholder="Paste JWT token..." />
+            <div style={{ display:'flex', gap: 8, flexWrap:'wrap' }}>
+              <button className="btn-primary" onClick={doJwt}>Decode JWT</button>
+              <button className="btn-ghost" onClick={()=>copyText(jwtOut)}><Copy size={14}/> Copy</button>
+            </div>
+            <textarea className="input" readOnly style={{ minHeight: 180, fontFamily:'ui-monospace,monospace' }} value={jwtOut} placeholder="Decoded header/payload..." />
+            <InfoNote>Decode lokal (tanpa kirim token ke server). Signature tidak diverifikasi.</InfoNote>
           </div>
         </SectionCard>
       )}
