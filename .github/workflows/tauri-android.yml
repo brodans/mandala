@@ -55,6 +55,7 @@ jobs:
         with:
           distribution: temurin
           java-version: '21'
+          cache: gradle
 
       - name: Setup Android SDK
         uses: android-actions/setup-android@v3
@@ -121,7 +122,20 @@ jobs:
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
 
       - name: Build Android APK (release)
-        run: npm run tauri:android:build
+        shell: bash
+        run: |
+          set -euo pipefail
+          for attempt in 1 2; do
+            echo "Building Android APK (attempt ${attempt}/2)..."
+            if npm run tauri:android:build; then
+              exit 0
+            fi
+            if [[ "${attempt}" -lt 2 ]]; then
+              echo "::warning::Build failed, retrying once (possible transient dependency/network issue)..."
+              sleep 10
+            fi
+          done
+          exit 1
 
       - name: Collect APK
         id: collect
