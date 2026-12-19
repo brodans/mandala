@@ -7,7 +7,6 @@ import SpeedHistoryList from '../components/SpeedHistoryList';
 import SpeedAnalyticsCard from '../components/SpeedAnalyticsCard';
 import SpeedServerPanel from '../components/SpeedServerPanel';
 import ActivitySuitabilityCard from '../components/ActivitySuitabilityCard';
-import BandwidthCalcCard from '../components/BandwidthCalcCard';
 import PingPanel from '../components/PingPanel';
 import { useSpeedTest } from '../hooks/useSpeedTest';
 import { classifySpeed, formatHistoryCsv, formatSpeedSummary } from '../lib/speedReport';
@@ -109,7 +108,6 @@ export default function SpeedTestTab() {
 
       <PingPanel />
 
-      <BandwidthCalcCard />
 
       {history.length > 0 && (
         <SectionCard
