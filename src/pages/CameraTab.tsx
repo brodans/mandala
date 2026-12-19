@@ -309,6 +309,20 @@ export default function CameraTab() {
         <SectionCard title="Preview Kamera" icon={<Camera size={16} color="var(--accent)" />} right={<span className="chip" style={{ color: ready ? 'var(--good)' : 'var(--warn)' }}>{ready ? 'Siap' : 'Belum siap'}</span>}>
           <div style={{ borderRadius: 16, overflow:'hidden', border:'1px solid var(--border-subtle)', background:'#000', position:'relative', aspectRatio:'3/4', maxHeight: 520 }}>
             <video ref={videoRef} playsInline muted autoPlay style={{ width:'100%', height:'100%', objectFit:'cover', display:'block' }} />
+            {/* Live watermark preview overlay */}
+            <div style={{ position:'absolute', left:0, right:0, bottom:0, padding:'14px 12px 10px', background:'linear-gradient(to top, rgba(2,6,18,0.88), rgba(2,6,18,0.55) 55%, rgba(2,6,18,0.0))', pointerEvents:'none' }}>
+              <div style={{ display:'flex', gap: 10, alignItems:'flex-end' }}>
+                <div style={{ width: 4, alignSelf:'stretch', background: cfg.color || '#facc15', borderRadius: 3, flexShrink:0 }} />
+                <img src={cfg.logoDataUrl || '/mandala.png'} alt="" style={{ width: 44, height: 44, borderRadius: 10, objectFit:'cover', border:'1px solid rgba(255,255,255,0.15)', background:'rgba(0,0,0,0.2)', flexShrink:0 }} />
+                <div style={{ minWidth:0, flex:1 }}>
+                  <div style={{ color: cfg.color || '#facc15', fontWeight: 900, fontSize: 16, lineHeight: 1.15, textShadow:'0 1px 3px rgba(0,0,0,0.8)' }}>{cfg.title || 'MANDALA MAPS'}</div>
+                  {cfg.showSubtitle && (cfg.subtitleLabel || cfg.subtitleValue) && <div style={{ color:'#fff', fontSize: 11, marginTop: 3, textShadow:'0 1px 3px rgba(0,0,0,0.8)' }}>{cfg.subtitleLabel || 'Info'}: {cfg.subtitleValue || '-'}</div>}
+                  {cfg.showDate && <div style={{ color:'#fff', fontSize: 11, marginTop: 2, textShadow:'0 1px 3px rgba(0,0,0,0.8)' }}>{fmtDate(new Date())}</div>}
+                  {cfg.showAddress && cfg.address.trim() && <div style={{ color:'#fff', fontSize: 11, marginTop: 2, whiteSpace:'nowrap', overflow:'hidden', textOverflow:'ellipsis', textShadow:'0 1px 3px rgba(0,0,0,0.8)' }}>{cfg.address}</div>}
+                  {cfg.showCoords && (cfg.lat || cfg.lng) && <div style={{ color:'#fff', fontSize: 10.5, marginTop: 2, fontFamily:'ui-monospace,monospace', textShadow:'0 1px 3px rgba(0,0,0,0.8)' }}>{coordText}</div>}
+                </div>
+              </div>
+            </div>
             {!ready && (
               <div style={{ position:'absolute', inset:0, display:'flex', alignItems:'center', justifyContent:'center', padding: 16, textAlign:'center', color:'#fff', background:'rgba(0,0,0,0.45)' }}>
                 <div>
