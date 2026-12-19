@@ -175,7 +175,7 @@ class MandalaVpnService : VpnService() {
         val sub = "${MandalaVpnState.profileName.ifBlank { "Profil VPN" }} • ${formatBytes(MandalaVpnState.rxBytes)} • $dur"
 
         return NotificationCompat.Builder(this, CHANNEL_ID)
-            .setSmallIcon(R.drawable.ic_shield_active)
+            .setSmallIcon(R.drawable.ic_notif_mandala)
             .setContentTitle(if (MandalaVpnState.state == "connected") "Mandala VPN Terhubung" else "Mandala VPN")
             .setContentText(sub)
             .setStyle(NotificationCompat.BigTextStyle().bigText("$text\n$sub"))

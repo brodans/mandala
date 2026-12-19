@@ -1,5 +1,5 @@
 import CustomSelect from './CustomSelect';
-import { Gauge, Play, Server, Square } from 'lucide-react';
+import { Gauge, MapPin, Play, Server, Square, Wifi } from 'lucide-react';
 import { SectionCard, Chip } from './ui';
 import SpeedGauge from './SpeedGauge';
 import type { SpeedTestServer, SpeedTestState } from '../types';
@@ -18,36 +18,52 @@ interface Props {
 export default function SpeedControlCard({ state, serverId, setServerId, servers, running, onStart, onStop, phaseLabel }: Props) {
   const server = servers.find((s) => s.id === serverId) || servers[0];
   const gaugeValue = running ? state.currentSpeedMbps : (state.downloadMbps || state.uploadMbps || state.currentSpeedMbps);
+  const statusTone = state.phase === 'complete' ? 'var(--good)' : state.phase === 'error' ? 'var(--bad)' : running ? 'var(--accent)' : 'var(--muted)';
   return (
-    <SectionCard title="Speed Test" icon={<Gauge size={16} />} right={<Chip>{phaseLabel[state.phase]}</Chip>}>
-      <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', marginBottom: 16, alignItems: 'center' }}>
-        <label style={{ display: 'flex', alignItems: 'center', gap: 8, flex: '1 1 220px' }}>
-          <Server size={16} color="var(--muted)" />
-          <div style={{ flex: 1, minWidth: 0 }}>
+    <SectionCard title="Speedometer Test" icon={<Gauge size={16} />} right={<Chip tone={statusTone}>{phaseLabel[state.phase]}</Chip>}>
+      <div style={{ display: 'grid', gap: 14 }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 220px), 1fr))', gap: 10, alignItems: 'end' }}>
+          <label style={{ display: 'grid', gap: 6 }}>
+            <span style={{ fontSize: 12, color: 'var(--muted)', fontWeight: 700, display:'inline-flex', alignItems:'center', gap: 6 }}><Server size={13} /> Server</span>
             <CustomSelect
               value={serverId}
               onChange={setServerId}
               disabled={running}
-              options={servers.map((s) => ({ value: s.id, label: `${s.name} — ${s.location}` }))}
+              options={servers.map((s) => ({ value: s.id, label: s.id === 'auto' ? `⚡ ${s.name} — ${s.location}` : `${s.name} — ${s.location}` }))}
             />
+          </label>
+          <div className="card-soft" style={{ padding: '10px 12px', minWidth: 0 }}>
+            <div style={{ fontSize: 11, color: 'var(--muted)', fontWeight: 700, display:'flex', alignItems:'center', gap: 6 }}><MapPin size={12} /> Server Aktif</div>
+            <div style={{ marginTop: 4, fontSize: 13, fontWeight: 800, color: 'var(--text)', wordBreak: 'break-word' }}>{state.serverName || server.name}</div>
+            <div style={{ marginTop: 2, fontSize: 11, color: 'var(--muted2)' }}>{server.host}</div>
           </div>
-        </label>
-        {!running ? (
-          <button className="btn-primary" onClick={onStart} style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}><Play size={16} /> Mulai Tes</button>
-        ) : (
-          <button className="btn-primary" onClick={onStop} style={{ display: 'inline-flex', alignItems: 'center', gap: 8, background: 'linear-gradient(135deg,#dc2626,#f97316)' }}><Square size={16} /> Batal</button>
-        )}
-      </div>
-
-      <div style={{ padding: '10px 0 6px' }}>
-        <SpeedGauge value={gaugeValue} phase={state.phase} />
-        <div style={{ textAlign: 'center', marginTop: 6, color: 'var(--muted)', fontSize: 13 }}>
-          {running
-            ? <span>Proses: <b style={{ color: 'var(--text)' }}>{phaseLabel[state.phase]}</b> ({Math.round(state.progress * 100)}%)</span>
-            : (state.phase === 'complete' ? <span style={{ color: '#22c55e', fontWeight: 700 }}>Tes selesai</span> : <span>Tekan "Mulai Tes" untuk mengukur koneksi.</span>)}
         </div>
-        {running && <div className="progress-track" style={{ marginTop: 12 }}><div className="progress-fill" style={{ width: `${Math.round(state.progress * 100)}%` }} /></div>}
-        {state.error && <div style={{ marginTop: 12, padding: 12, borderRadius: 10, background: 'color-mix(in srgb, var(--bad) 12%, transparent)', border: '1px solid var(--bad)', color: 'var(--bad)', fontSize: 13 }}>{state.error}</div>}
+
+        <div style={{ padding: '8px 0 2px' }}>
+          <SpeedGauge value={gaugeValue} phase={state.phase} />
+          <div style={{ textAlign: 'center', marginTop: 6, color: 'var(--muted)', fontSize: 13, lineHeight: 1.6 }}>
+            {running
+              ? <span>Proses: <b style={{ color: 'var(--text)' }}>{phaseLabel[state.phase]}</b> ({Math.round(state.progress * 100)}%)</span>
+              : (state.phase === 'complete'
+                ? <span style={{ color: 'var(--good)', fontWeight: 700 }}>Tes selesai • hasil siap dilihat</span>
+                : <span>Pilih server (Auto/Terdekat) lalu tekan <b style={{ color: 'var(--text)' }}>Mulai Tes</b>.</span>)}
+          </div>
+          {running && <div className="progress-track" style={{ marginTop: 12 }}><div className="progress-fill" style={{ width: `${Math.round(state.progress * 100)}%`, background: state.phase === 'upload' ? '#f59e0b' : state.phase === 'download' ? '#22c55e' : 'var(--accent)' }} /></div>}
+          {state.error && <div style={{ marginTop: 12, padding: 12, borderRadius: 10, background: 'color-mix(in srgb, var(--bad) 12%, transparent)', border: '1px solid var(--bad)', color: 'var(--bad)', fontSize: 13 }}>{state.error}</div>}
+        </div>
+
+        <div style={{ display:'flex', gap: 10, flexWrap:'wrap', alignItems:'center', justifyContent:'space-between' }}>
+          <div style={{ display:'flex', gap: 8, flexWrap:'wrap' }}>
+            <Chip tone="var(--accent)"><Wifi size={12} /> Ping {state.pingMs ? state.pingMs.toFixed(0) : '-'} ms</Chip>
+            <Chip tone="#22c55e">↓ {state.downloadMbps ? state.downloadMbps.toFixed(2) : '-'} Mbps</Chip>
+            <Chip tone="#f59e0b">↑ {state.uploadMbps ? state.uploadMbps.toFixed(2) : '-'} Mbps</Chip>
+          </div>
+          {!running ? (
+            <button className="btn-primary" onClick={onStart} style={{ display: 'inline-flex', alignItems: 'center', gap: 8, minWidth: 140, justifyContent:'center' }}><Play size={16} /> Mulai Tes</button>
+          ) : (
+            <button className="btn-danger" onClick={onStop} style={{ display: 'inline-flex', alignItems: 'center', gap: 8, minWidth: 140, justifyContent:'center', padding:'12px 20px' }}><Square size={16} /> Batal</button>
+          )}
+        </div>
       </div>
     </SectionCard>
   );

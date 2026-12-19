@@ -26,9 +26,21 @@ export default function SpeedTestTab() {
       <PageHeader
         icon={<Gauge size={20} />}
         title="Penguji Kecepatan Real-time"
-        subtitle="Uji kecepatan download, upload, ping, jitter, dan packet loss secara presisi."
-        right={<Chip tone={running ? 'var(--good)' : 'var(--muted)'}>{phaseLabel[state.phase]}</Chip>}
+        subtitle="Uji kecepatan download, upload, ping, jitter, dan packet loss dengan speedometer dan pemilihan server otomatis (terdekat)."
+        right={<Chip tone={running ? 'var(--good)' : state.phase === 'complete' ? 'var(--good)' : 'var(--muted)'}>{phaseLabel[state.phase]}</Chip>}
       />
+
+      <SpeedControlCard
+        state={{ ...state, serverName: state.serverName || server.name }}
+        serverId={serverId}
+        setServerId={setServerId}
+        servers={servers}
+        running={running}
+        onStart={start}
+        onStop={stop}
+        phaseLabel={phaseLabel}
+      />
+
       <SpeedResultCards state={{ ...state, serverName: state.serverName || server.name }} />
 
       <ActivitySuitabilityCard dlMbps={state.downloadMbps} ulMbps={state.uploadMbps} pingMs={state.pingMs} />

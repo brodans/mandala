@@ -1,10 +1,11 @@
 import type { SpeedTestServer, SpeedTestState } from '../types';
 
 export const defaultServers: SpeedTestServer[] = [
-  { id: 'auto', name: 'Auto Select', location: 'Best Server', host: 'speed.cloudflare.com', downloadUrl: 'https://speed.cloudflare.com/__down?bytes=50000000', uploadUrl: 'https://speed.cloudflare.com/__up' },
-  { id: 'cgk', name: 'Cloudflare', location: 'Jakarta', host: 'speed.cloudflare.com', downloadUrl: 'https://speed.cloudflare.com/__down?bytes=50000000', uploadUrl: 'https://speed.cloudflare.com/__up' },
-  { id: 'sub', name: 'Cloudflare', location: 'Surabaya', host: 'speed.cloudflare.com', downloadUrl: 'https://speed.cloudflare.com/__down?bytes=50000000', uploadUrl: 'https://speed.cloudflare.com/__up' },
-  { id: 'sin', name: 'Cloudflare', location: 'Singapore', host: 'speed.cloudflare.com', downloadUrl: 'https://speed.cloudflare.com/__down?bytes=50000000', uploadUrl: 'https://speed.cloudflare.com/__up' },
+  { id: 'auto', name: 'Auto (Terdekat)', location: 'Pilih otomatis', host: 'speed.cloudflare.com', downloadUrl: 'https://speed.cloudflare.com/__down?bytes=50000000', uploadUrl: 'https://speed.cloudflare.com/__up' },
+  { id: 'cf-id', name: 'Cloudflare', location: 'Indonesia (Edge)', host: 'speed.cloudflare.com', downloadUrl: 'https://speed.cloudflare.com/__down?bytes=50000000', uploadUrl: 'https://speed.cloudflare.com/__up' },
+  { id: 'cf-sg', name: 'Cloudflare', location: 'Singapore (Edge)', host: 'speed.cloudflare.com', downloadUrl: 'https://speed.cloudflare.com/__down?bytes=50000000', uploadUrl: 'https://speed.cloudflare.com/__up' },
+  { id: 'cf-jp', name: 'Cloudflare', location: 'Tokyo (Edge)', host: 'speed.cloudflare.com', downloadUrl: 'https://speed.cloudflare.com/__down?bytes=50000000', uploadUrl: 'https://speed.cloudflare.com/__up' },
+  { id: 'cf-global', name: 'Cloudflare', location: 'Global', host: 'speed.cloudflare.com', downloadUrl: 'https://speed.cloudflare.com/__down?bytes=50000000', uploadUrl: 'https://speed.cloudflare.com/__up' },
 ];
 
 type Listener = (s: SpeedTestState) => void;
@@ -16,10 +17,41 @@ function jitter(values: number[]): number {
   return Math.round(sum / (values.length - 1));
 }
 
+async function pingOnce(host: string, signal: AbortSignal): Promise<number | null> {
+  const t0 = performance.now();
+  try {
+    await fetch(`https://${host}/cdn-cgi/trace?_=${Date.now()}-${Math.random()}`, { signal, cache: 'no-store', mode: 'cors' });
+    return performance.now() - t0;
+  } catch (e: any) {
+    if (e?.name === 'AbortError') throw e;
+    return null;
+  }
+}
+
 export class SpeedTestEngine {
   private abort: AbortController | null = null;
 
   stop() { this.abort?.abort(); this.abort = null; }
+
+  private async pickBestServer(requested: SpeedTestServer, signal: AbortSignal, onUpdate: Listener, base: SpeedTestState): Promise<SpeedTestServer> {
+    const candidates = defaultServers.filter(s => s.id !== 'auto');
+    let best: SpeedTestServer = candidates[0];
+    let bestPing = Infinity;
+    for (let i = 0; i < candidates.length; i++) {
+      if (signal.aborted) throw new DOMException('aborted', 'AbortError');
+      const c = candidates[i];
+      const samples: number[] = [];
+      for (let k = 0; k < 2; k++) {
+        const p = await pingOnce(c.host, signal);
+        if (p != null) samples.push(p);
+      }
+      const avg = samples.length ? samples.reduce((a,b)=>a+b,0)/samples.length : Infinity;
+      if (avg < bestPing) { bestPing = avg; best = c; }
+      onUpdate({ ...base, phase: 'ping', progress: (i + 1) / (candidates.length + 2), serverName: `Auto: ${best.location} (${isFinite(bestPing) ? bestPing.toFixed(0)+' ms' : '...'})` });
+    }
+    // if requested is auto, return best but keep a friendly name
+    return { ...best, name: `Auto (${best.location})`, location: best.location };
+  }
 
   async run(requested: SpeedTestServer, onUpdate: Listener) {
     this.stop();
@@ -27,25 +59,31 @@ export class SpeedTestEngine {
     const signal = this.abort.signal;
     const emit = (s: SpeedTestState) => onUpdate(s);
 
+    let server = requested;
     const base: SpeedTestState = { phase: 'ping', progress: 0, pingMs: 0, jitterMs: 0, packetLoss: 0, downloadMbps: 0, uploadMbps: 0, currentSpeedMbps: 0, serverName: requested.name };
     try {
-      emit({ ...base });
+      emit({ ...base, serverName: requested.id === 'auto' ? 'Mencari server terdekat...' : requested.name });
+
+      if (requested.id === 'auto') {
+        server = await this.pickBestServer(requested, signal, onUpdate, base);
+      }
+
       // Ping
       const pings: number[] = [];
       let failed = 0;
       const iterations = 10;
       for (let i = 1; i <= iterations; i++) {
         if (signal.aborted) throw new DOMException('aborted', 'AbortError');
-        const t0 = performance.now();
         try {
-          await fetch(`https://${requested.host}/cdn-cgi/trace?_=${Date.now()}-${i}`, { signal, cache: 'no-store', mode: 'cors' });
-          pings.push(performance.now() - t0);
+          const p = await pingOnce(server.host, signal);
+          if (p == null) failed++;
+          else pings.push(p);
         } catch (e: any) {
           if (e?.name === 'AbortError') throw e;
           failed++;
         }
         const avg = pings.length ? pings.reduce((a,b)=>a+b,0)/pings.length : 0;
-        emit({ ...base, phase: 'ping', progress: i/iterations, pingMs: avg, jitterMs: jitter(pings), packetLoss: (failed/i)*100, serverName: requested.name });
+        emit({ ...base, phase: 'ping', progress: i/iterations, pingMs: avg, jitterMs: jitter(pings), packetLoss: (failed/i)*100, serverName: server.name });
         await new Promise(r => setTimeout(r, 80));
       }
       const finalPing = pings.length ? pings.reduce((a,b)=>a+b,0)/pings.length : 0;
@@ -60,7 +98,7 @@ export class SpeedTestEngine {
       const downloadOne = async () => {
         while (performance.now() - dlStart < dlDuration && !signal.aborted) {
           try {
-            const res = await fetch(`${requested.downloadUrl}&r=${Math.random()}`, { signal, cache: 'no-store' });
+            const res = await fetch(`${server.downloadUrl}&r=${Math.random()}`, { signal, cache: 'no-store' });
             if (!res.body) { const buf = await res.arrayBuffer(); dlBytes += buf.byteLength; continue; }
             const reader = res.body.getReader();
             while (true) {
@@ -80,13 +118,13 @@ export class SpeedTestEngine {
           await new Promise(r => setTimeout(r, 200));
           const elapsed = (performance.now() - dlStart) / 1000;
           const mbps = (dlBytes * 8) / 1_000_000 / Math.max(elapsed, 0.1);
-          emit({ ...base, phase: 'download', progress: Math.min(elapsed / (dlDuration/1000), 1), pingMs: finalPing, jitterMs: finalJitter, packetLoss: finalLoss, downloadMbps: mbps, currentSpeedMbps: mbps, serverName: requested.name });
+          emit({ ...base, phase: 'download', progress: Math.min(elapsed / (dlDuration/1000), 1), pingMs: finalPing, jitterMs: finalJitter, packetLoss: finalLoss, downloadMbps: mbps, currentSpeedMbps: mbps, serverName: server.name });
         }
       };
       await Promise.all([...Array.from({length: dlThreads}, () => downloadOne()), dlProgress()]);
       const dlElapsed = (performance.now() - dlStart) / 1000;
       const finalDl = (dlBytes * 8) / 1_000_000 / Math.max(dlElapsed, 0.1);
-      emit({ ...base, phase: 'download', progress: 1, pingMs: finalPing, jitterMs: finalJitter, packetLoss: finalLoss, downloadMbps: finalDl, currentSpeedMbps: finalDl, serverName: requested.name });
+      emit({ ...base, phase: 'download', progress: 1, pingMs: finalPing, jitterMs: finalJitter, packetLoss: finalLoss, downloadMbps: finalDl, currentSpeedMbps: finalDl, serverName: server.name });
 
       // Upload
       const ulDuration = 8000;
@@ -97,12 +135,11 @@ export class SpeedTestEngine {
       const uploadOne = async () => {
         while (performance.now() - ulStart < ulDuration && !signal.aborted) {
           try {
-            await fetch(requested.uploadUrl, { method: 'POST', body: payload, signal, cache: 'no-store', mode: 'cors', headers: { 'content-type': 'application/octet-stream' } });
+            await fetch(server.uploadUrl, { method: 'POST', body: payload, signal, cache: 'no-store', mode: 'cors', headers: { 'content-type': 'application/octet-stream' } });
             ulBytes += payload.byteLength;
           } catch (e: any) {
             if (e?.name === 'AbortError') throw e;
-            // try smaller fallback
-            try { await fetch(requested.uploadUrl, { method: 'POST', body: payload.slice(0, 64*1024), signal, cache: 'no-store', mode: 'no-cors' }); ulBytes += 64*1024; } catch (e2:any) { if (e2?.name==='AbortError') throw e2; break; }
+            try { await fetch(server.uploadUrl, { method: 'POST', body: payload.slice(0, 64*1024), signal, cache: 'no-store', mode: 'no-cors' }); ulBytes += 64*1024; } catch (e2:any) { if (e2?.name==='AbortError') throw e2; break; }
           }
         }
       };
@@ -111,14 +148,14 @@ export class SpeedTestEngine {
           await new Promise(r => setTimeout(r, 200));
           const elapsed = (performance.now() - ulStart) / 1000;
           const mbps = (ulBytes * 8) / 1_000_000 / Math.max(elapsed, 0.1);
-          emit({ ...base, phase: 'upload', progress: Math.min(elapsed / (ulDuration/1000), 1), pingMs: finalPing, jitterMs: finalJitter, packetLoss: finalLoss, downloadMbps: finalDl, uploadMbps: mbps, currentSpeedMbps: mbps, serverName: requested.name });
+          emit({ ...base, phase: 'upload', progress: Math.min(elapsed / (ulDuration/1000), 1), pingMs: finalPing, jitterMs: finalJitter, packetLoss: finalLoss, downloadMbps: finalDl, uploadMbps: mbps, currentSpeedMbps: mbps, serverName: server.name });
         }
       };
       const ulThreads = 2;
       await Promise.all([...Array.from({length: ulThreads}, () => uploadOne()), ulProgress()]);
       const ulElapsed = (performance.now() - ulStart) / 1000;
       const finalUl = (ulBytes * 8) / 1_000_000 / Math.max(ulElapsed, 0.1);
-      emit({ phase: 'complete', progress: 1, pingMs: finalPing, jitterMs: finalJitter, packetLoss: finalLoss, downloadMbps: finalDl, uploadMbps: finalUl, currentSpeedMbps: finalUl, serverName: requested.name });
+      emit({ phase: 'complete', progress: 1, pingMs: finalPing, jitterMs: finalJitter, packetLoss: finalLoss, downloadMbps: finalDl, uploadMbps: finalUl, currentSpeedMbps: finalUl, serverName: server.name });
     } catch (e: any) {
       if (e?.name === 'AbortError') { emit({ ...base, phase: 'idle', progress: 0, currentSpeedMbps: 0 }); return; }
       emit({ ...base, phase: 'error', error: e?.message || 'Speed test gagal. Periksa koneksi internet.' });
