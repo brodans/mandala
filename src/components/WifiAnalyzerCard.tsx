@@ -126,7 +126,7 @@ export default function WifiAnalyzerCard() {
         <button className="btn-ghost" onClick={() => bridge.openNetworkSettings()} style={{ padding:'8px 10px', display:'inline-flex', alignItems:'center', gap:6 }}><Settings size={14}/> Pengaturan Wi-Fi</button>
       </div>
 
-      <div style={{ display:'grid', gridTemplateColumns:'repeat(5, minmax(0,1fr))', gap:10, marginBottom: 12 }}>
+      <div style={{ display:'grid', gridTemplateColumns:'repeat(auto-fit, minmax(120px, 1fr))', gap:10, marginBottom: 12 }}>
         <Metric label="Total" value={stats.total} sub="Jaringan" />
         <Metric label="2.4 GHz" value={stats.g24} sub="Jaringan" />
         <Metric label="5 GHz" value={stats.g5} sub="Jaringan" />

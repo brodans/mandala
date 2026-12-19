@@ -1,4 +1,4 @@
-export type TabId = 'signal' | 'force' | 'call' | 'redial' | 'speed' | 'vpn' | 'firewall' | 'device' | 'tools' | 'logs';
+export type TabId = 'signal' | 'force' | 'call' | 'redial' | 'speed' | 'vpn' | 'firewall' | 'device' | 'tools' | 'location' | 'logs';
 
 export interface SignalInfo {
   dbm: number;

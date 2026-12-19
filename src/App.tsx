@@ -20,9 +20,10 @@ import FirewallTab from './pages/FirewallTab';
 import DeviceTab from './pages/DeviceTab';
 import ToolsTab from './pages/ToolsTab';
 import VpnTab from './pages/VpnTab';
+import LocationTab from './pages/LocationTab';
 import LogsTab from './pages/LogsTab';
 
-const INDEX_TO_TAB: TabId[] = ['signal', 'force', 'call', 'redial', 'speed', 'firewall', 'device', 'tools', 'logs', 'vpn'];
+const INDEX_TO_TAB: TabId[] = ['signal', 'force', 'call', 'redial', 'speed', 'firewall', 'device', 'tools', 'logs', 'vpn', 'location'];
 
 export default function App() {
   const [showSplash, setShowSplash] = useState(true);
@@ -73,6 +74,7 @@ export default function App() {
           {tab === 'redial' && <RedialerTab />}
           {tab === 'speed' && <SpeedTestTab />}
           {tab === 'vpn' && <VpnTab />}
+          {tab === 'location' && <LocationTab />}
           {tab === 'firewall' && <FirewallTab onInfoClick={() => openDetail(2)} />}
           {tab === 'device' && <DeviceTab />}
           {tab === 'tools' && <ToolsTab />}

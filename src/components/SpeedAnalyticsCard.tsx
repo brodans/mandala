@@ -45,7 +45,7 @@ export default function SpeedAnalyticsCard({ history }: { history: SpeedHistoryE
       </div>
 
       {recent.length >= 2 && (
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 10 }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 200px), 1fr))', gap: 10 }}>
           <div className="card-soft" style={{ padding: 12 }}>
             <div style={{ fontSize: 11, fontWeight: 800, color: 'var(--good)', marginBottom: 4 }}>Tren Download (Mbps)</div>
             <MiniSparkline values={recent.map((r) => r.downloadMbps)} color="var(--good)" />

@@ -41,6 +41,8 @@ export default function TopBar({ amoled, onToggleTheme, onOpenDetail, onOpenSett
             padding: '4px 6px',
             borderRadius: 12,
             minWidth: 0,
+            flex: 1,
+            overflow: 'hidden',
           }}
           title="Tentang & Panduan MANDALA"
         >
@@ -60,11 +62,11 @@ export default function TopBar({ amoled, onToggleTheme, onOpenDetail, onOpenSett
           >
             <img src="/mandala.png" alt="MANDALA" style={{ width: 28, height: 28, objectFit: 'contain' }} />
           </div>
-          <div style={{ minWidth: 0 }}>
+          <div style={{ minWidth: 0, flex: 1 }}>
             <div style={{ fontWeight: 900, fontSize: 18, letterSpacing: 0.5, lineHeight: 1.1, color: 'var(--text)' }}>
               MANDALA
             </div>
-            <div
+            <div className="topbar-subtitle"
               style={{
                 fontSize: 8.5,
                 fontWeight: 700,

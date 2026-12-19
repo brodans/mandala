@@ -86,8 +86,10 @@ html, body, #root {
   background: var(--bg);
   color: var(--text);
   transition: background-color 0.3s ease, color 0.3s ease;
+  max-width: 100%;
 }
-body { overflow-x: hidden; }
+body { overflow-x: hidden; width: 100%; }
+#root { overflow-x: hidden; width: 100%; }
 button { font: inherit; color: inherit; background: none; border: none; padding: 0; margin: 0; cursor: pointer; }
 input, select { font: inherit; color: inherit; }
 ::-webkit-scrollbar { width: 5px; height: 5px; }
@@ -220,7 +222,7 @@ input, select { font: inherit; color: inherit; }
 }
 .bottom-nav {
   pointer-events: auto;
-  max-width: 720px;
+  max-width: 760px;
   margin: 0 auto;
   display: flex;
   align-items: center;
@@ -234,12 +236,15 @@ input, select { font: inherit; color: inherit; }
   backdrop-filter: blur(18px);
   -webkit-backdrop-filter: blur(18px);
   overflow-x: auto;
+  overflow-y: hidden;
   scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
 }
 .bottom-nav::-webkit-scrollbar { display: none; }
 
 .tab-btn {
-  flex: 1 0 50px;
+  flex: 1 0 54px;
+  min-width: 54px;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -269,10 +274,15 @@ input, select { font: inherit; color: inherit; }
 }
 
 .page-wrap {
-  padding: 16px 16px 28px;
+  padding: 14px 12px 24px;
   max-width: 960px;
   margin: 0 auto;
   width: 100%;
+  min-width: 0;
+  overflow-x: clip;
+}
+@media (min-width: 640px) {
+  .page-wrap { padding: 16px 16px 28px; }
 }
 
 .section-title {
@@ -511,3 +521,13 @@ button, input, select {
   font-weight: 700;
 }
 .btn-danger:hover { filter: brightness(1.05); }
+
+
+/* Mobile overflow safety */
+.card, .card-soft, .signal-hero-card { min-width: 0; max-width: 100%; }
+img, svg, canvas, video { max-width: 100%; }
+pre { white-space: pre-wrap; word-break: break-word; }
+
+@media (max-width: 420px) {
+  .topbar-subtitle { display: none; }
+}

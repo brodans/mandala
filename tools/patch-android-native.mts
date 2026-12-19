@@ -99,6 +99,7 @@ if (existsSync(manifestPath)) {
     'android.permission.NEARBY_WIFI_DEVICES',
     'android.permission.ACCESS_FINE_LOCATION',
     'android.permission.ACCESS_COARSE_LOCATION',
+    'android.permission.ACCESS_MOCK_LOCATION',
     'android.permission.READ_PHONE_STATE',
     'android.permission.READ_PHONE_NUMBERS',
     'android.permission.CALL_PHONE',
@@ -281,6 +282,17 @@ if (existsSync(mainKt)) {
       if (initialTab >= 0) {
         bridge.pendingTab = initialTab
       }
+      applySystemBarStyle()
+    } catch (_: Exception) {}
+  }
+
+  private fun applySystemBarStyle() {
+    try {
+      window.statusBarColor = android.graphics.Color.parseColor("#0A0F1A")
+      window.navigationBarColor = android.graphics.Color.parseColor("#0A0F1A")
+      val controller = androidx.core.view.WindowCompat.getInsetsController(window, window.decorView)
+      controller.isAppearanceLightStatusBars = false
+      controller.isAppearanceLightNavigationBars = false
     } catch (_: Exception) {}
   }
 

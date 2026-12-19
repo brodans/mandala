@@ -12,7 +12,7 @@ export default function PermissionCenterCard() {
 
   return (
     <SectionCard title="Permission Center" icon={<Shield size={16} />}>
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 10 }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 220px), 1fr))', gap: 10 }}>
         {items.map((it) => (
           <button key={it.label} className="card-soft" style={{ padding: 14, textAlign: 'left', cursor: 'pointer' }} onClick={it.action}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 6, color: 'var(--accent)' }}>{it.icon}<span style={{ fontWeight: 800, color: 'var(--text)' }}>{it.label}</span></div>

@@ -54,6 +54,39 @@ class MandalaBridge(private val activity: Activity) {
     }
 
     @JavascriptInterface
+    fun setSystemBarTheme(dark: Boolean) {
+        runUi {
+            try {
+                val bg = if (dark) android.graphics.Color.parseColor("#0A0F1A") else android.graphics.Color.parseColor("#F8FAFC")
+                activity.window.statusBarColor = bg
+                activity.window.navigationBarColor = bg
+                val controller = androidx.core.view.WindowCompat.getInsetsController(activity.window, activity.window.decorView)
+                controller.isAppearanceLightStatusBars = !dark
+                controller.isAppearanceLightNavigationBars = !dark
+            } catch (_: Exception) {}
+        }
+    }
+
+    @JavascriptInterface
+    fun openDeveloperOptions() {
+        runUi {
+            try {
+                activity.startActivity(android.content.Intent(android.provider.Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS))
+            } catch (_: Exception) {
+                try { activity.startActivity(android.content.Intent(android.provider.Settings.ACTION_SETTINGS)) } catch (_: Exception) {}
+            }
+        }
+    }
+
+    @JavascriptInterface
+    fun openLocationSettings() {
+        runUi {
+            try { activity.startActivity(android.content.Intent(android.provider.Settings.ACTION_LOCATION_SOURCE_SETTINGS)) } catch (_: Exception) {}
+        }
+    }
+
+
+    @JavascriptInterface
     fun getSignalInfo(): String {
         return try {
             val s = signalMonitor.signalFlow.value

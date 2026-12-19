@@ -4,7 +4,7 @@ import { SectionCard, InfoNote } from './ui';
 import { clearAllSettings, exportSettings, importSettings, runDiagnostics, type DiagnosticResult } from '../lib/diagnostics';
 import { showConfirm } from '../lib/uiDialog';
 import { notify } from '../lib/notifications';
-import { isNativeAndroid, requestNotificationPermission } from '../lib/bridge';
+import { isNativeAndroid, requestNotificationPermission, openDeveloperOptions, openMockLocationSettingsNative, openLocationSettings, openAppSettings } from '../lib/bridge';
 
 interface Props { onClose: () => void; }
 
@@ -93,6 +93,20 @@ export default function SettingsDialog({ onClose }: Props) {
               }} style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>Tes Notifikasi</button>
             </div>
             {message && <div style={{ marginTop: 12, fontSize: 12, color: 'var(--accent)', background:'color-mix(in srgb, var(--accent) 10%, transparent)', border:'1px solid color-mix(in srgb, var(--accent) 25%, transparent)', padding:'10px 12px', borderRadius: 10 }}>{message}</div>}
+          </div>
+
+          <div className="card-soft" style={{ padding: 16 }}>
+            <div style={{ fontWeight: 800, marginBottom: 10 }}>Developer Options / Mock Location</div>
+            <div style={{ fontSize: 12, color: 'var(--muted)', lineHeight: 1.7, marginBottom: 12 }}>
+              Untuk memakai lokasi palsu, aktifkan Opsi Pengembang lalu pilih <b>Mandala Net</b> sebagai aplikasi mock location.
+            </div>
+            <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+              <button className="btn-ghost" onClick={() => { try { openDeveloperOptions(); } catch {} }} style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>Buka Opsi Pengembang</button>
+              <button className="btn-primary" onClick={() => { try { openMockLocationSettingsNative(); } catch {} }} style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>Pilih App Mock Location</button>
+              <button className="btn-ghost" onClick={() => { try { openLocationSettings(); } catch {} }} style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>Pengaturan Lokasi</button>
+              <button className="btn-ghost" onClick={() => { try { openAppSettings(); } catch {} }} style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>Info Aplikasi</button>
+            </div>
+            {!isNativeAndroid() && <div style={{ marginTop: 10, fontSize: 11.5, color: 'var(--warn)' }}>Tersedia penuh di build Android.</div>}
           </div>
 
           <div className="card-soft" style={{ padding: 16 }}>

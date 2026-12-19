@@ -51,6 +51,9 @@ declare global {
       getPendingTab?: () => number;
       isAmoledTheme?: () => boolean;
       setAmoledTheme?: (enabled: boolean) => void;
+      setSystemBarTheme?: (dark: boolean) => void;
+      openDeveloperOptions?: () => void;
+      openLocationSettings?: () => void;
       // Mock location (native Android)
       startMockLocation?: (lat: number, lng: number, speedKmh: number) => void;
       stopMockLocation?: () => void;
@@ -343,4 +346,18 @@ export function vpnGetStatus(): VpnNativeStatus {
     try { return { ...defaultVpnStatus, ...JSON.parse(window.AndroidMandala.vpnGetStatus()) }; } catch {}
   }
   return defaultVpnStatus;
+}
+
+
+export function setSystemBarTheme(dark: boolean) {
+  if (hasAndroid() && window.AndroidMandala?.setSystemBarTheme) return window.AndroidMandala.setSystemBarTheme(dark);
+}
+
+
+export function openDeveloperOptions() {
+  if (hasAndroid() && window.AndroidMandala?.openDeveloperOptions) return window.AndroidMandala.openDeveloperOptions();
+}
+
+export function openLocationSettings() {
+  if (hasAndroid() && window.AndroidMandala?.openLocationSettings) return window.AndroidMandala.openLocationSettings();
 }

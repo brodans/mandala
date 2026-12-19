@@ -11,7 +11,7 @@ export default function ForceQuickActions() {
 
   return (
     <SectionCard title="Aksi Cepat Jaringan" icon={<Settings size={16} />}>
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 10 }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 220px), 1fr))', gap: 10 }}>
         {items.map((it) => (
           <button key={it.title} className="card-soft" style={{ padding: 14, textAlign: 'left', cursor: 'pointer' }} onClick={it.action}>
             <div style={{ fontWeight: 800, marginBottom: 4 }}>{it.title}</div>

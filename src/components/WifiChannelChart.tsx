@@ -25,7 +25,7 @@ export default function WifiChannelChart({ networks }: { networks: WifiNetwork[]
       icon={<Sparkles size={16} color="var(--accent)" />}
       right={<Chip tone="var(--good)">{networks.length} AP</Chip>}
     >
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 10, marginBottom: 14 }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 220px), 1fr))', gap: 10, marginBottom: 14 }}>
         <div className="signal-hero-card" style={{ padding: 14 }}>
           <div style={{ fontSize: 10, fontWeight: 800, color: 'var(--muted)', letterSpacing: 0.5 }}>CHANNEL TERBAIK 2.4 GHz</div>
           <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', marginTop: 4 }}>
