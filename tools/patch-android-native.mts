@@ -179,6 +179,19 @@ if (existsSync(manifestPath)) {
                 android:resource="@xml/widget_firewall_info" />
         </receiver>
 
+        <receiver
+            android:name=".WifiWidgetProvider"
+            android:exported="true"
+            android:label="Mandala Wi-Fi">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="com.mandala.net.widget.REFRESH_WIFI" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_wifi_info" />
+        </receiver>
+
         <service
             android:name=".service.RedialerService"
             android:foregroundServiceType="dataSync"
