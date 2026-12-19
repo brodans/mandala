@@ -185,6 +185,7 @@ export default function ProxyPinTab() {
               <div style={{ display:'flex', gap:8, flexWrap:'wrap' }}>
                 <button className="btn-ghost" onClick={()=>copyText(resp.body)} style={{ padding:'8px 10px', display:'inline-flex', alignItems:'center', gap: 6 }}><Copy size={14}/> Copy Body</button>
                 <button className="btn-ghost" onClick={()=>copyText(`curl -X ${req.method} '${req.url}'`)} style={{ padding:'8px 10px', display:'inline-flex', alignItems:'center', gap: 6 }}><Copy size={14}/> Copy cURL (simple)</button>
+              <button className="btn-ghost" onClick={async ()=>{ const t = prompt('Tempel perintah cURL:'); if(!t) return; const m = t.match(/https?:\/\/[^\s'"]+/)?.[0]||''; const method = (t.match(/-X\s+([A-Z]+)/i)?.[1] || (t.includes('--data')||t.includes(' -d ')?'POST':'GET')).toUpperCase(); const headers: Record<string,string> = {}; const hr = /(?:-H|--header)\s+['"]([^'"]+)['"]/g; let mm: RegExpExecArray|null; while((mm=hr.exec(t))!==null){ const idx=mm[1].indexOf(':'); if(idx>0) headers[mm[1].slice(0,idx).trim()]=mm[1].slice(idx+1).trim(); } const body = t.match(/(?:--data(?:-raw)?|-d)\s+['"]([\s\S]*?)['"]/)?.[1] || ''; setReq(r=>({...r, method, url:m||r.url, headers: Object.keys(headers).length?JSON.stringify(headers,null,2):r.headers, body: body || r.body })); }} style={{ padding:'8px 10px', display:'inline-flex', alignItems:'center', gap: 6 }}>Import cURL</button>
               </div>
             </div>
           </div>
