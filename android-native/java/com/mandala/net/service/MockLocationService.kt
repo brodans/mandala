@@ -59,10 +59,10 @@ class MockLocationService : Service() {
                 return START_NOT_STICKY
             }
             ACTION_UPDATE -> {
-                val lat = intent.getDoubleExtra(EXTRA_LAT, MockLocationState.latitude)
-                val lng = intent.getDoubleExtra(EXTRA_LNG, MockLocationState.longitude)
-                val spd = intent.getDoubleExtra(EXTRA_SPEED, MockLocationState.speedKmh)
-                val brg = intent.getFloatExtra(EXTRA_BEARING, MockLocationState.bearing)
+                val lat = intent?.getDoubleExtra(EXTRA_LAT, MockLocationState.latitude) ?: MockLocationState.latitude
+                val lng = intent?.getDoubleExtra(EXTRA_LNG, MockLocationState.longitude) ?: MockLocationState.longitude
+                val spd = intent?.getDoubleExtra(EXTRA_SPEED, MockLocationState.speedKmh) ?: MockLocationState.speedKmh
+                val brg = intent?.getFloatExtra(EXTRA_BEARING, MockLocationState.bearing) ?: MockLocationState.bearing
                 MockLocationState.latitude = lat
                 MockLocationState.longitude = lng
                 MockLocationState.speedKmh = spd
@@ -74,9 +74,9 @@ class MockLocationService : Service() {
                 return START_STICKY
             }
             ACTION_SET_ROUTE -> {
-                val routeJson = intent.getStringExtra(EXTRA_ROUTE_JSON)
-                val spd = intent.getDoubleExtra(EXTRA_SPEED, MockLocationState.speedKmh)
-                val loop = intent.getBooleanExtra(EXTRA_LOOP, true)
+                val routeJson = intent?.getStringExtra(EXTRA_ROUTE_JSON)
+                val spd = intent?.getDoubleExtra(EXTRA_SPEED, MockLocationState.speedKmh) ?: MockLocationState.speedKmh
+                val loop = intent?.getBooleanExtra(EXTRA_LOOP, true) ?: true
                 if (!routeJson.isNullOrBlank()) {
                     route = parseRoute(routeJson)
                     MockLocationState.speedKmh = spd
@@ -92,9 +92,9 @@ class MockLocationService : Service() {
                 return START_STICKY
             }
             else -> { // ACTION_START
-                val lat = intent.getDoubleExtra(EXTRA_LAT, MockLocationState.latitude)
-                val lng = intent.getDoubleExtra(EXTRA_LNG, MockLocationState.longitude)
-                val spd = intent.getDoubleExtra(EXTRA_SPEED, MockLocationState.speedKmh)
+                val lat = intent?.getDoubleExtra(EXTRA_LAT, MockLocationState.latitude) ?: MockLocationState.latitude
+                val lng = intent?.getDoubleExtra(EXTRA_LNG, MockLocationState.longitude) ?: MockLocationState.longitude
+                val spd = intent?.getDoubleExtra(EXTRA_SPEED, MockLocationState.speedKmh) ?: MockLocationState.speedKmh
                 MockLocationState.latitude = lat
                 MockLocationState.longitude = lng
                 MockLocationState.speedKmh = spd

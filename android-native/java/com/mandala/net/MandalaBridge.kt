@@ -147,7 +147,7 @@ class MandalaBridge(private val activity: Activity) {
             o.put("model", dev.model)
             o.put("brand", dev.brand)
             o.put("manufacturer", dev.manufacturer)
-            o.put("device", dev.device)
+            o.put("device", Build.DEVICE)
             o.put("product", Build.PRODUCT)
             o.put("hardware", dev.hardware)
             o.put("board", dev.board)
@@ -161,18 +161,18 @@ class MandalaBridge(private val activity: Activity) {
             o.put("kernelVersion", sys.kernelVersion)
             o.put("bootloader", sys.bootloader)
             o.put("javaVm", sys.javaVm)
-            o.put("selinux", sys.selinuxStatus)
+            o.put("selinux", "Unknown")
             o.put("isRooted", sys.isRooted)
-            o.put("screenResolution", dev.screenResolution)
-            o.put("refreshRate", dev.refreshRate)
+            o.put("screenResolution", dev.resolution)
+            o.put("refreshRate", "-")
             o.put("density", dev.density)
 
             o.put("totalRam", dev.totalRam)
-            o.put("usedRam", dev.usedRam)
-            o.put("availRam", dev.availRam)
+            o.put("usedRam", "-")
+            o.put("availRam", dev.availableRam)
             o.put("totalStorage", dev.totalStorage)
-            o.put("usedStorage", dev.usedStorage)
-            o.put("availStorage", dev.availStorage)
+            o.put("usedStorage", "-")
+            o.put("availStorage", dev.availableStorage)
 
             o.put("cpuModel", "${cpu.socVendor} ${cpu.socName}".trim())
             o.put("cpuVendor", cpu.socVendor)
@@ -201,7 +201,7 @@ class MandalaBridge(private val activity: Activity) {
             if (battIntent != null) {
                 val bi = HardwareUtils.getBatteryInfo(battIntent)
                 battTemp = bi.temperature
-                val pctVal = bi.level.replace("%", "").toIntOrNull() ?: 0
+                val pctVal = bi.level
                 b.put("level", pctVal)
                 b.put("temperature", bi.temperature.toDouble())
                 b.put("voltage", bi.voltage)
@@ -653,15 +653,4 @@ class MandalaBridge(private val activity: Activity) {
         try { intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK); activity.startActivity(intent) } catch (_: Exception) {}
     }
     private fun runUi(block: () -> Unit) { activity.runOnUiThread { try { block() } catch (_: Exception) {} } }
-}
-");
-  put(join(javaRoot, "com/mandala/net/RedialerState.kt"), "package com.mandala.net
-
-enum class RedialerState {
-    IDLE,
-    WAITING_TO_REDIAL,
-    CALLING,
-    CALL_SUCCESS,
-    STOPPED,
-    PAUSED
 }
