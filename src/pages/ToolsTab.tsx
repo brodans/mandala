@@ -95,6 +95,11 @@ export default function ToolsTab() {
                 <Metric label="Waktu" value={`${httpResult.ms.toFixed(0)} ms`} sub="Response time" />
                 <Metric label="Ukuran" value={httpResult.bytes != null ? `${httpResult.bytes} B` : '-'} sub="Body size" />
                 <Metric label="Content-Type" value={<span style={{ fontSize: 12.5, wordBreak: 'break-word' }}>{httpResult.contentType || '-'}</span>} sub="Header" />
+                <div style={{ gridColumn: '1 / -1', display:'flex', justifyContent:'flex-end' }}>
+                  <button className="btn-ghost" style={{ padding:'7px 10px', fontSize:12 }} onClick={async () => {
+                    try { await navigator.clipboard.writeText(JSON.stringify(httpResult, null, 2)); showToast('Hasil HTTP disalin.', 'success'); } catch { showToast('Gagal menyalin hasil.', 'error'); }
+                  }}>Copy Hasil</button>
+                </div>
               </div>
             )}
           </SectionCard>
