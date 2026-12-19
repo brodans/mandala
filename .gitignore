@@ -57,3 +57,15 @@ temp/
 
 # Local scratch / unrelated local servers
 pairdrop-server/
+
+# Env / local secrets
+.env
+.env.*
+!.env.example
+!.env.sample
+
+# Logs
+*.log
+npm-debug.log*
+yarn-debug.log*
+pnpm-debug.log*

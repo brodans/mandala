@@ -3,340 +3,339 @@
 <p>
   <img alt="Tauri" src="https://img.shields.io/badge/Tauri-v2-24C8DB?logo=tauri&logoColor=white" />
   <img alt="React" src="https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=0B1220" />
-  <img alt="TypeScript" src="https://img.shields.io/badge/TypeScript-6-3178C6?logo=typescript&logoColor=white" />
+  <img alt="TypeScript" src="https://img.shields.io/badge/TypeScript-Strict-3178C6?logo=typescript&logoColor=white" />
   <img alt="Vite" src="https://img.shields.io/badge/Vite-8-646CFF?logo=vite&logoColor=white" />
-  <img alt="Rust" src="https://img.shields.io/badge/Rust-stable-000000?logo=rust&logoColor=white" />
+  <img alt="Rust" src="https://img.shields.io/badge/Rust-Tauri_Backend-000000?logo=rust&logoColor=white" />
   <img alt="Android" src="https://img.shields.io/badge/Android-API%2024%2B-3DDC84?logo=android&logoColor=0B1220" />
+  <img alt="License" src="https://img.shields.io/badge/License-MIT-22c55e" />
 </p>
 
-**Mandala Net** adalah aplikasi utilitas jaringan, diagnostik perangkat, dan keamanan bergaya *cyber* untuk Android yang dibangun ulang dengan **Tauri v2 + React + TypeScript**, dengan pemrosesan inti di **Rust** dan integrasi fitur Android melalui jembatan native tipis. Tersedia juga sebagai aplikasi web (Vite) dan desktop (Tauri) dengan fallback aman untuk fitur yang membutuhkan perangkat Android.
+**Mandala Net** adalah aplikasi utilitas jaringan, diagnostik perangkat, dan keamanan untuk Android yang dibangun dengan **Tauri v2 + React + TypeScript**. Logika inti ditempatkan di **TypeScript/Rust**, sementara integrasi Android menggunakan **Kotlin/Java tipis** sebagai bridge/service/receiver/widget native.
+
+Aplikasi ini juga dapat dijalankan sebagai web (Vite) untuk pengembangan UI, dengan fallback aman untuk fitur yang membutuhkan kemampuan native Android.
 
 ---
 
 ## Daftar Isi
 
-- [Fitur Utama](#fitur-utama)
-- [Arsitektur & Struktur Proyek](#arsitektur--struktur-proyek)
+- [Ringkasan](#ringkasan)
+- [Fitur per Menu](#fitur-per-menu)
+- [Arsitektur](#arsitektur)
 - [Teknologi](#teknologi)
 - [Prasyarat](#prasyarat)
 - [Menjalankan & Build](#menjalankan--build)
+- [Build Android (Tauri)](#build-android-tauri)
 - [Android Native & Izin](#android-native--izin)
-- [CI/CD & Release](#cicd--release)
+- [CI/CD](#cicd)
 - [Penyimpanan Data & Privasi](#penyimpanan-data--privasi)
-- [Fallback Web/Desktop](#fallback-webdesktop)
+- [Batasan yang Jujur](#batasan-yang-jujur)
 - [Troubleshooting](#troubleshooting)
+- [Lisensi & Developer](#lisensi--developer)
 
 ---
 
-## Fitur Utama
+## Ringkasan
 
-### Sinyal & Dashboard (`Sinyal`)
-- Monitor sinyal seluler & Wi-Fi real-time: RSSI/RSRP/RSRQ/SINR, kualitas, dBm, dan tower seluler terdeteksi.
-- Detail SIM 1 & SIM 2, panduan kualitas sinyal, statistik & riwayat sinyal, diagnosa Wi-Fi.
-- **Wi-Fi Analyzer**: daftar AP, grafik channel, rating channel, time graph, vendor/OUI lookup, compare AP, filter band/keamanan/RSSI/SSID, toggle SSID hidden, tampilan ringkas/lengkap.
-- Rating/channel plan dihitung oleh engine **Rust native** (`analyze_wifi_channels`) saat berjalan di Tauri, dengan fallback TypeScript identik di browser (`Engine: Rust native` / `Engine: lokal`); termasuk metadata DFS/UNII/lebar kanal & rekomendasi.
-- **Snapshot scan** lengkap (simpan/muat/export/import/bandingkan dengan scan live, migrasi format lama).
+Mandala Net memadukan pemantauan sinyal, analisis Wi-Fi, utilitas jaringan, speed test, firewall lokal, VPN profile manager, mock location, kamera watermark, toolbox ProxyPin-style, dan Mandala Pair (transfer lokal) dalam satu aplikasi.
+
+Prinsip implementasi:
+- **Fungsional nyata:** aksi UI memiliki efek nyata atau fallback yang jelas.
+- **Mobile-first:** layout responsif, aman di layar kecil, tanpa overflow horizontal.
+- **Native-safe:** fitur Android-only tidak memalsukan status di web/desktop.
+- **Ringan & terintegrasi:** tanpa menambah dependency berat yang tidak perlu.
+
+---
+
+## Fitur per Menu
+
+### 1. Sinyal (`Sinyal`)
+- Monitor sinyal seluler & Wi-Fi real-time (RSSI/RSRP/RSRQ/SINR, kualitas, dBm, operator/tower).
+- Ringkasan SIM 1/SIM 2, panduan kualitas sinyal, statistik/riwayat sinyal.
+- Diagnostik Wi-Fi: SSID, BSSID, RSSI, link speed, frekuensi/channel, IP/MAC.
+- **Wi-Fi Analyzer**: daftar AP, filter band/keamanan/RSSI/SSID, toggle SSID hidden, tampilan ringkas/lengkap, grafik channel, rating channel, time graph, detail AP, estimasi jarak, vendor OUI, compare AP, copy/share/export CSV/JSON.
+- **Channel plan/rating**: dihitung oleh engine **Rust native** (`analyze_wifi_channels`) saat berjalan di Tauri, dengan fallback TypeScript identik di browser (`Engine: Rust native` / `Engine: lokal`), termasuk metadata DFS/UNII/lebar kanal & rekomendasi.
+- **Snapshot scan**: simpan/muat/export/import/bandingkan dengan scan live (migrasi format lama).
 - **Diagnostik & Pemulihan Wi-Fi** (native Android): status adapter/link/DNS/gateway/captive/validasi, sambung ulang, toggle Wi-Fi, buka panel/pengaturan Wi-Fi (fallback aman).
-- **Audit Postur Wi-Fi** defensif: skor/grade keamanan (open/WEP/WPA2/WPA3/WPS/enterprise), temuan, dan indikasi SSID ganda/evil-twin (heuristik).
+- **Audit Postur Wi-Fi** (defensif): skor/grade keamanan (open/WEP/WPA2/WPA3/WPS/enterprise), temuan, dan indikasi SSID ganda/evil-twin (heuristik).
 - **Handshake/PMKID Analyzer** (defensif, offline): verifikasi passphrase/wordlist dari capture `.pcap/.pcapng/.cap` milik sendiri via WebCrypto (tanpa deauth/capture/injeksi).
-- **Wi-Fi Widget** Android: konfigurasi judul/field/aksi/interval refresh (AlarmManager) via bridge + SharedPreferences, preview di app.
+- **Wi-Fi Widget config**: judul/field/aksi/interval refresh (AlarmManager) via bridge + SharedPreferences, preview di app.
 
-### Force Network (`Force`)
-- Panduan & pintasan membuka **Radio Info / Phone Info** untuk lock jaringan (LTE Only / NR Only) dengan rantai intent multi-vendor.
-- Mode jaringan decoder, referensi band LTE, direktori operator, kode rahasia (USSD/MMI), dan panduan cepat.
+### 2. Force (`Force`)
+- Pintasan/intent multi-vendor untuk membuka Radio Info/Phone Info & pengaturan seluler.
+- Decoder mode jaringan, referensi band, direktori operator, kode USSD/MMI, panduan fallback.
 
-### Call Screening (`Call`)
-- Manajer pemblokir panggilan via `CallScreeningService`: blokir semua panggilan atau hanya nomor unknown/private.
-- Whitelist kontak, statistik panggilan diblokir, dan log panggilan.
+### 3. Call Screening (`Call`)
+- CallScreeningService untuk blokir semua panggilan atau nomor unknown/private.
+- Whitelist kontak, statistik, dan log panggilan diblokir.
 
-### Auto Redial (`Redial`)
-- Panggilan ulang otomatis dengan konfigurasi delay, durasi dering, dan maksimum percobaan.
-- Foreground service native Android + overlay melayang (pause/resume/stop) + wake lock.
-- Preset redial, log sesi, dan pengujian panggilan.
+### 4. Auto Redial (`Redial`)
+- Auto redial native dengan delay, durasi dering, maksimum percobaan.
+- Foreground service + overlay (pause/resume/stop), preset, log sesi, status.
 
-### Speed Test (`Speed`)
-- Pengujian ping, jitter, packet loss, download, dan upload dengan **speedometer gauge** real-time dan indikator setiap fase.
+### 5. Speed Test (`Speed`)
+- Speedometer gauge real-time.
 - Server otomatis (terdekat) / manual, server kustom (tambah/hapus), ping semua server + ranking.
-- Konfigurasi durasi DL/UL, thread DL/UL, jumlah ping; loaded latency/bufferbloat (saat download).
-- Analitik riwayat/tren (DL/UL/loaded ping), klasifikasi kualitas, ringkasan (copy/share), ekspor CSV.
+- Konfigurasi durasi DL/UL, thread DL/UL, jumlah ping.
+- Hasil ping/jitter/loss/download/upload, loaded latency/bufferbloat.
+- Analitik riwayat/tren (DL/UL/loaded ping), klasifikasi kualitas, ringkasan copy/share, export CSV.
 
-### VPN Manager (`VPN`)
-- Impor/paste konfigurasi `.ovpn` dan tambah profil manual.
-- Parsing & validasi profil di **Rust** (`parse_vpn_config`, `validate_vpn_profile`): server, port, protokol, remote, cipher, auth, sertifikat/key, device.
-- Manajemen profil tersimpan, log aktivitas VPN, kontrol layanan VPN native Android.
-- UX jujur: di non-Android tidak menampilkan status connect palsu; pesan jelas saat engine tunnel native belum tersedia.
+### 6. VPN (`VPN`)
+- Impor/paste `.ovpn` dan tambah profil manual.
+- Parsing & validasi profil di **Rust** (`parse_vpn_config`, `validate_vpn_profile`): server, port, proto, remote, cipher, auth, cert/key, device.
+- Manajemen profil, log aktivitas, kontrol layanan VPN native Android.
+- UX jujur: non-Android tidak menampilkan status connect palsu; pesan jelas saat engine tunnel native belum tersedia.
 
-### Firewall (`Firewall`)
-- Firewall lokal berbasis Android `VpnService`: blokir aplikasi per jenis jaringan (**Wi-Fi** dan **Seluler**) secara terpisah.
-- Tampilan daftar aplikasi dengan ikon aplikasi, pencarian, profil aturan, ringkasan aturan, dan statistik data terblokir.
-- **Global Kill Switch** dan notifikasi status foreground dengan ikon Mandala.
+### 7. Firewall (`Firewall`)
+- Firewall lokal berbasis Android `VpnService`: blokir app per Wi-Fi/seluler.
+- Global kill switch, profil/ringkasan aturan, statistik data terblokir, ikon aplikasi.
+- Notifikasi foreground/status dengan ikon Mandala.
 
-### Perangkat & Sensor (`Device`)
-- Informasi hardware & software: SoC/CPU, live CPU core clocks, GPU/rendering, RAM/penyimpanan, layar.
-- Status baterai, thermal zones real-time, daftar sensor, runtime jaringan, dan keamanan sistem.
+### 8. Device (`Device`)
+- Snapshot hardware/software: CPU/core clocks, GPU/render, RAM/storage, layar.
+- Baterai, thermal zone, sensor, runtime jaringan, keamanan sistem.
 - Ekspor laporan perangkat (Markdown).
 
-### Tools Jaringan (`Tools`)
-- **Ping** multi-target, **DNS Benchmark**, DNS over HTTPS (Cloudflare) lookup, HTTP Check, info IP publik.
-- Kalkulator subnet/CIDR, agregasi CIDR, IPv6, bandwidth, RF calculator, MAC lookup/OUI.
-- Referensi port jaringan, HTTP status code, kamus istilah jaringan, direktori ASN.
-- Security checklist dan permission center.
+### 9. Tools (`Tools`)
+- Diagnostik: ping multi-target, DNS benchmark, DoH lookup, HTTP check, IP publik.
+- Subnet/IP: subnet/CIDR, agregasi CIDR, IPv6 tools.
+- RF/Bandwidth: kalkulator RF & bandwidth.
+- Referensi: port, HTTP status, istilah jaringan, ASN.
+- Audit & izin: permission center/security checklist.
 
-### Mandala Pair (`Mandala Pair`)
+### 10. Mandala Pair (`Mandala Pair`)
+- Transfer lokal mandiri antar perangkat di jaringan yang sama via QR/link.
+- Cek status server (auto-refresh), pilih alamat jaringan, buka/salin link, start/stop server native Rust.
+- **Server native bawaan (Rust/Tauri):** web UI lokal + relay WebSocket + API lokal.
+- **Fitur transfer end-to-end lokal:**
+  - Pairing token (auth untuk upload/download/inbox/WS)
+  - Inbox/riwayat transfer (list/download/delete/clear)
+  - Storage file penerima di sisi server lokal
+  - Download endpoint
+  - Checksum SHA-256
+  - Upload resumable (chunk + offset + retry)
+  - Progress upload
+  - E2EE payload file (AES-GCM WebCrypto, kunci diturunkan dari token pair) pada web UI bawaan
+- Untuk mode P2P/WebRTC penuh gaya PairDrop, dapat diarahkan ke server PairDrop kompatibel.
 
-- Kirim/siapkan file/teks antar perangkat di jaringan lokal lewat URL/QR Mandala Pair.
-- Cek status server (auto-refresh), pilih alamat jaringan, buka/salin link, dan start/stop server native Rust mandiri dari aplikasi.
-- Server native bawaan: web UI lokal + relay WebSocket, **pairing token**, **inbox/riwayat transfer**, **storage file penerima + download endpoint**, **checksum SHA-256**, **upload resumable (chunk + offset)**, **progress upload**, dan **E2EE AES-GCM** (WebCrypto, kunci dari token) untuk payload file.
-- Untuk mode P2P/WebRTC penuh gaya PairDrop, bisa diarahkan ke server PairDrop yang kompatibel di jaringan yang sama.
+### 11. Lokasi (`Lokasi`)
+- Mock GPS native Android (tab khusus, terpisah dari Sinyal).
+- Peta MapLibre: set titik, rute/waypoint, simulasi gerak.
+- Preset kecepatan, loop, jeda waypoint, rute tersimpan.
+- Foreground service, update lokasi real-time, pintasan Opsi Pengembang/mock location app.
 
-### Lokasi Palsu / Mock GPS (`Lokasi`)
-- Menu khusus mock location dengan peta interaktif (MapLibre): atur titik, rute/waypoint, dan simulasi gerak.
-- Preset kecepatan (jalan, sepeda, motor, mobil), mode realistis, jeda di waypoint, dan rute tersimpan.
-- Integrasi Android: foreground service lokasi, update posisi real-time, dan tombol membuka **Opsi Pengembang** / pemilihan aplikasi mock location.
-- Panduan langkah mengaktifkan Mandala Net sebagai aplikasi mock location.
+### 12. Kamera (`Kamera`)
+- Foto dengan watermark kustom: judul/logo/subjudul/alamat/koordinat/tanggal-waktu/warna/ukuran/posisi.
+- Preset watermark, logo kustom, ambil koordinat GPS.
+- Simpan/share hasil foto.
 
-### Kamera Watermark (`Kamera`)
-- Pengambilan foto dengan watermark kustom: judul, logo, subjudul, alamat, koordinat, tanggal/waktu, warna, dan ukuran font.
-- Gaya **default** dan **simple**, default judul `MANDALA MAPS` + logo Mandala.
-- **Preset watermark** (simpan/apply/hapus), logo kustom otomatis di-downscale agar hemat penyimpanan.
-- Ambil koordinat GPS dan simpan hasil foto ke galeri Android.
+### 13. ProxyPin (`ProxyPin`)
+- Proxy config lokal (host/port/type/bypass).
+- HTTP Request Composer: method/URL/headers/body, import cURL, repeat+delay+ringkasan, copy cURL/fetch, save body.
+- History: filter query/domain/status, inspect, replay, favorite, export/import JSON + HAR 1.2.
+- Favorites/saved requests.
+- Rules/Rewrite/Script manager + tester, Environment Variables (`{{nama}}` substitution).
+- Tools: URL parser, encode/decode, hash, AES (WebCrypto), JWT decode, timestamp, JSON formatter/validator, regex tester, diff teks, WebSocket tester, network check.
 
-### ProxyPin Toolbox (`ProxyPin`)
-- Manajemen konfigurasi proxy (host/port/tipe/status) dan **HTTP Request Composer** (method, URL, headers, body).
-- Import cURL, repeat send + delay + ringkasan, copy cURL/fetch, simpan request, favorit.
-- Riwayat request: filter query/domain/status, inspect, replay, favorit; export/import JSON + **HAR 1.2**.
-- **Rules / Rewrite manager** + script/engine tester, dan **Environment Variables** dengan substitusi `{{nama}}` (URL/headers/body, send/cURL/fetch, warning var undefined).
-- Tools: encode/decode, hash, AES (WebCrypto), UUID, JWT decode, timestamp, JSON formatter/validator, regex, diff teks, URL parser, WebSocket tester, network check.
-
-### Logs & Riwayat (`Logs`)
-- Riwayat speed test, panggilan diblokir, statistik firewall, dan log aplikasi dalam satu tempat.
-- Filter per kategori, refresh, hapus, dan ekspor CSV.
+### 14. Logs (`Logs`)
+- Log aplikasi/event (termasuk VPN/firewall/radio), filter, refresh, hapus, export.
 
 ### Lintas Aplikasi
-- **Command Palette** pencarian menu cepat: `Ctrl/Cmd + K` atau `/`, navigasi keyboard, akses menu & aksi (pengaturan, tema).
-- Tema **Dark** dan **AMOLED**.
-- **Pengaturan & Diagnostik**: export/import pengaturan, diagnostik runtime, pintasan izin notifikasi, dan menu Opsi Pengembang/Mock Location.
-- **Widget Android**:
-  - `FirewallWidgetProvider`: toggle firewall, pintasan Force LTE, Speed Test, dan Redial.
-  - `WifiWidgetProvider`: informasi Wi-Fi (SSID, sinyal, IP, dll.) dengan refresh otomatis saat perubahan konektivitas.
-- Notifikasi Android menggunakan ikon Mandala (`ic_notif_mandala`), status/notification bar tetap terbaca di dark mode.
-- UI responsif tanpa overflow horizontal, animasi splash, dialog detail, toast, dan dialog konfirmasi/alerts native-aware.
+- Command palette (`Ctrl/Cmd+K` atau `/`) untuk navigasi cepat.
+- Tema Dark/AMOLED, splash, toast, dialog native-aware.
+- Export/import pengaturan, diagnostik runtime, pintasan izin/notifikasi.
+- Deep-link tab dari Android (`mandala://tab/...`, `mandala://open/<tab>`).
 
 ---
 
-## Arsitektur & Struktur Proyek
+## Arsitektur
 
 ```text
-.
-├── src/                          # Frontend React + TypeScript (Vite)
-│   ├── App.tsx                   # Shell aplikasi, routing tab, command palette
-│   ├── main.tsx                  # Entry point React
-│   ├── index.css                 # Design system & tema (Tailwind v4 + CSS variables)
-│   ├── types.ts                  # Tipe bersama
-│   ├── components/               # Komponen UI (analyzer, kartu, controls, dialog, dll.)
-│   ├── data/                     # Data referensi statis (band, carrier, port, kode, dll.)
-│   ├── hooks/                    # Hook state & integrasi fitur
-│   ├── lib/                      # Logika murni, bridge native, engine, storage, ekspor
-│   └── pages/                    # Halaman per menu/tab
-├── src-tauri/                    # Aplikasi Tauri v2 (Rust)
-│   ├── src/lib.rs                # Command Rust: VPN parser/validator, WiFi channel analyzer
-│   ├── src/main.rs               # Entry point desktop
-│   ├── capabilities/             # Izin Tauri
-│   ├── icons/                    # Ikon aplikasi
-│   ├── Cargo.toml                # Konfigurasi crate & profil release
-│   └── tauri.conf.json           # Konfigurasi Tauri & Android (minSdk 24)
-├── android-native/               # Sumber native Android yang di-inject saat patch
-│   ├── java/com/mandala/net/     # Glue Android: bridge, monitor sinyal, widget
-│   │   └── service/              # Service native: VPN, Mock Location, Redialer
-│   └── res/                      # Drawable, layout, xml widget, values (dark/light)
-├── tools/
-│   └── patch-android-native.mts  # Patcher project Android hasil `tauri android init`
-├── keystore/                     # Keystore release & panduan signing
-├── public/                       # Aset publik (logo, gambar)
-├── .github/workflows/            # Workflow CI build APK release
-├── package.json                  # Script npm & dependensi
-├── tsconfig.json                 # TypeScript strict + noUnusedLocals/Parameters
-├── vite.config.ts                # Konfigurasi Vite
-└── postcss.config.ts             # Konfigurasi Tailwind/PostCSS
+Mandala/
+├─ src/                          # React + TypeScript UI
+│  ├─ pages/                     # Halaman per menu
+│  ├─ components/                # Komponen UI reusable
+│  ├─ hooks/                     # State/polling/config hooks
+│  ├─ lib/                       # Bridge, parser, util, storage, analitik
+│  └─ data/                      # Data referensi (band/OUI/port/operator)
+├─ src-tauri/                    # Backend Rust (Tauri v2)
+│  ├─ src/lib.rs                 # Command native (VPN parse/validate, Wi-Fi analyze, Mandala Pair server)
+│  ├─ tauri.conf.json
+│  └─ capabilities/
+├─ android-native/               # Kotlin/Java + res Android (thin glue)
+│  ├─ java/com/mandala/net/      # MainActivity, bridge, services, receivers, widget
+│  └─ res/                       # layout/xml/values/icon
+├─ tools/
+│  └─ patch-android-native.mts   # Patch AndroidManifest/Gradle/colors + embed/copy native sources
+├─ .github/workflows/            # CI/CD
+├─ public/
+├─ LICENSE
+└─ README.md
 ```
 
-### Alur integrasi
-1. UI React/TypeScript menangani tampilan dan logika aplikasi.
-2. Operasi berat/introspeksi (analisis channel Wi-Fi, parsing/validasi VPN) berjalan di **Rust** melalui Tauri command.
-3. Fitur yang membutuhkan API framework Android (VpnService, CallScreeningService, foreground service, widget, telephony, kamera/galeri) memakai **Kotlin glue tipis** di `android-native/` yang di-inject oleh `tools/patch-android-native.mts` ke project Android (`src-tauri/gen/android`).
-4. Di luar Android, `src/lib/bridge.ts` menyediakan fallback aman sehingga UI tetap berfungsi.
+### Prinsip integrasi
+- **TS/React:** UI, state, validasi ringan, persistensi lokal, fallback web.
+- **Rust:** pemrosesan native-side yang aman/terstruktur (parser/validator/analyzer/server lokal).
+- **Kotlin/Java:** bridge `@JavascriptInterface`, Android service/receiver/widget, intent/permission.
+- **Bridge utama:** `src/lib/bridge.ts` (`window.AndroidMandala` + fallback non-Android).
 
 ---
 
 ## Teknologi
 
-| Lapisan | Teknologi |
-| --- | --- |
-| UI | React 19, TypeScript 6 (strict), Lucide React, MapLibre GL |
-| Build | Vite 8, Tailwind CSS 4 + PostCSS |
-| Desktop/Android shell | Tauri v2 (`@tauri-apps/api`, plugin notification & opener) |
-| Backend native | Rust (serde, serde_json, tauri) |
-| Android native | Kotlin glue (Android SDK API 24+, foreground services, VpnService, widget, bridge) |
-| CI/CD | GitHub Actions (Node 22, JDK 21, Rust stable, Android SDK 35, NDK 27) |
+| Layer | Stack |
+|---|---|
+| UI | React 19, TypeScript, Vite 8 |
+| Backend app | Tauri v2, Rust |
+| Android native | Kotlin/Java (Android SDK), AndroidX |
+| Peta | MapLibre GL (`maplibre-gl`) |
+| Ikon | `lucide-react` |
+| Build Android | Gradle, Android SDK/NDK, Rust Android targets |
 
 ---
 
 ## Prasyarat
 
-### Web / Frontend
-- Node.js 22+ dan npm
-- (Opsional) Rust stable untuk menjalankan Tauri desktop
+### Web/Frontend
+- Node.js 20+ (disarankan LTS)
+- npm
 
-### Android
-- Semua prasyarat web di atas
-- **Rust stable** + target `aarch64-linux-android`
-- **JDK 21**
-- **Android SDK**:
-  - Platform `android-35`
-  - Build-tools `35.0.0`
-  - NDK `27.0.12077973`
-- Environment `ANDROID_HOME` dan `NDK_HOME` sesuai instalasi SDK
+### Rust/Tauri
+- Rust stable + `cargo`
+
+### Android (opsional, untuk APK/device)
+- JDK 17
+- Android SDK (platform + build-tools), NDK
+- Rust targets Android:
+  - `aarch64-linux-android`
+  - `armv7-linux-androideabi`
+  - `i686-linux-android`
+  - `x86_64-linux-android`
 
 ---
 
 ## Menjalankan & Build
 
-### 1. Instal dependensi
+### 1) Install dependency
 ```bash
-npm install
+npm ci
 ```
 
-### 2. Mode development web
+### 2) Development web
 ```bash
 npm run dev
 ```
 
-### 3. Typecheck & build web
+### 3) Typecheck & build web
 ```bash
 npm run typecheck
 npm run build
 ```
-`npm run build` menjalankan `tsc --noEmit` (dengan `noUnusedLocals` & `noUnusedParameters`) lalu build produksi ke `dist/`.
 
-### 4. Tauri desktop
+### 4) Cek Rust backend
 ```bash
-npm run tauri:dev     # development
-npm run tauri:build   # build release desktop
+cd src-tauri
+cargo check
 ```
 
-### 5. Android (Tauri v2)
+### 5) Jalankan Tauri desktop (opsional)
+```bash
+npm run tauri dev
+```
 
-Inisialisasi project Android + inject sumber native (pertama kali):
+---
+
+## Build Android (Tauri)
+
+### Siapkan project Android Tauri
 ```bash
 npm run tauri:android:init
 ```
 
-Build APK release (aarch64):
+### Patch sumber native Android ke project yang digenerate
 ```bash
-npm run tauri:android:build
+npm run tauri:android:patch
 ```
 
-Menjalankan ke perangkat/emulator:
+### Build APK
 ```bash
-npm run tauri:android:dev
+npm run tauri:android:build:apk
 ```
 
-> `tauri:android:init` menjalankan `tauri android init` lalu `tsx tools/patch-android-native.mts`.
-> `tauri:android:build` menjalankan patcher terlebih dahulu, kemudian `tauri android build --apk --target aarch64`.
-> Project Android hasil generate berada di `src-tauri/gen/android` (diabaikan git).
+Output APK umumnya ada di:
+```text
+src-tauri/gen/android/app/build/outputs/apk/
+```
 
 ---
 
 ## Android Native & Izin
 
-### Service & receiver native
-- `MandalaBridge`: jembatan JavaScript–Android untuk fitur native.
-- `SignalStrengthMonitor`: pemantauan sinyal seluler, Wi-Fi, dan tower.
-- `FirewallVpnService` + `VpnPermissionActivity`: firewall per aplikasi berbasis `VpnService`.
-- `MandalaVpnService`: layanan VPN Android.
-- `MockLocationService`: layanan mock location dengan update posisi real-time.
-- `RedialerService` + `CallStateMonitor` + `RedialerState`: auto redialer foreground service & overlay.
-- `CallScreener`: `CallScreeningService` untuk memblokir panggilan.
-- `FirewallWidgetProvider` & `WifiWidgetProvider`: widget home screen.
-- `SettingsHelper`, `HardwareUtils`, `SystemInfoProvider`, `SpeedTestManager`: dukungan data native.
+### Komponen native (ringkas)
+- **MainActivity + MandalaBridge**: bridge JS ↔ Android.
+- **CallScreener / RedialerService / RedialerReceiver**: call screening & auto redial.
+- **MandalaVpnService**: firewall/VPN service lokal.
+- **MockLocationService**: mock GPS foreground service.
+- **SignalTileService**: quick settings tile.
+- **WifiWidgetProvider / FirewallWidgetProvider**: widget Android.
 
-### Izin Android utama
-Manifest hasil patch menambahkan izin berikut:
-- Jaringan & Wi-Fi: `INTERNET`, `ACCESS_NETWORK_STATE`, `ACCESS_WIFI_STATE`, `CHANGE_WIFI_STATE`, `NEARBY_WIFI_DEVICES`
-- Lokasi & mock location: `ACCESS_FINE_LOCATION`, `ACCESS_COARSE_LOCATION`, `ACCESS_MOCK_LOCATION`
-- Telepon: `READ_PHONE_STATE`, `READ_PHONE_NUMBERS`, `CALL_PHONE`, `ANSWER_PHONE_CALLS`, `READ_CONTACTS`
-- Kamera & notifikasi: `CAMERA`, `POST_NOTIFICATIONS`
-- Layanan latar: `WAKE_LOCK`, `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_DATA_SYNC`, `FOREGROUND_SERVICE_SPECIAL_USE`, `FOREGROUND_SERVICE_SYSTEM_EXEMPTED`, `FOREGROUND_SERVICE_LOCATION`
-- Overlay & baterai: `SYSTEM_ALERT_WINDOW`, `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS`
+### Izin yang digunakan (sesuai fitur)
+- Lokasi (`ACCESS_FINE_LOCATION`, `ACCESS_COARSE_LOCATION`)
+- Telepon/Call screening (`READ_PHONE_STATE`, `ANSWER_PHONE_CALLS`, `READ_CALL_LOG`, `CALL_PHONE`)
+- Overlay/foreground/notifikasi (`SYSTEM_ALERT_WINDOW`, `FOREGROUND_SERVICE`, `POST_NOTIFICATIONS`)
+- Jaringan/Wi-Fi/VPN (`INTERNET`, `ACCESS_NETWORK_STATE`, `ACCESS_WIFI_STATE`, `CHANGE_WIFI_STATE`)
+- Kamera/media (`CAMERA`, media/images permissions)
 
-Beberapa fitur membutuhkan izin runtime dan persetujuan khusus:
-- **Firewall**: persetujuan `VpnService` saat pertama kali mengaktifkan firewall.
-- **Overlay Redialer**: izin "Draw over other apps".
-- **Mock Location**: aktifkan Opsi Pengembang → pilih Mandala Net sebagai aplikasi lokasi mock.
-- **Kamera**: izin kamera dan akses lokasi; penyimpanan ke galeri melalui bridge native.
-
-### Aktivasi Mock Location
-1. Buka tab **Lokasi**.
-2. Tekan tombol membuka **Opsi Pengembang** (atau buka manual: Pengaturan → Tentang Ponsel → ketuk Build Number 7x).
-3. Masuk ke **Select mock location app** → pilih **Mandala Net**.
-4. Kembali ke aplikasi, atur rute/titik, lalu mulai simulasi.
-
-### Signing Release
-Repo menyertakan keystore fallback di `keystore/` (lihat `keystore/README.md` untuk detail). Untuk produksi, gunakan **GitHub Secrets**:
-- `ANDROID_KEYSTORE_BASE64`
-- `ANDROID_KEYSTORE_PASSWORD`
-- `ANDROID_KEY_ALIAS`
-- `ANDROID_KEY_PASSWORD`
+> Izin sensitif diminta sesuai fitur yang dipakai. Beberapa fitur hanya aktif di Android.
 
 ---
 
-## CI/CD & Release
+## CI/CD
 
-Workflow: `.github/workflows/tauri-android.yml` (`Tauri Android (APK Release)`).
+Workflow: `.github/workflows/tauri-android.yml` (Tauri Android APK release)
 
-**Trigger:**
-- Push ke `main` / `master` (dengan path filter: `src/**`, `src-tauri/**`, `public/**`, `android-native/**`, `tools/patch-android-native.mts`, `keystore/**`, `package*.json`, `index.html`, workflow)
-- Tag `v*`
-- Manual `workflow_dispatch`
-
-**Langkah utama:**
-1. Setup Node 22, Rust (target `aarch64-linux-android`), JDK 21, Android SDK.
-2. Install SDK platform 35, build-tools 35.0.0, NDK 27.0.12077973.
-3. `npm ci`, lalu `npm run tauri:android:init` (generate project Android + patch native).
-4. Resolve signing config: prioritas `ANDROID_KEYSTORE_BASE64` secret, fallback ke `keystore/mandala-release.jks`.
-5. `npm run tauri:android:build` dengan retry otomatis satu kali untuk kegagalan transien.
-6. Kumpulkan APK ke `release/MANDALA-<version>-android.apk`, upload sebagai artifact.
-7. Pada tag `v*` atau `workflow_dispatch`: buat **GitHub Release** dengan APK terlampir.
+Pipeline utama:
+1. Checkout
+2. Setup Node + Rust + Java + Android SDK/NDK
+3. `npm ci`
+4. Typecheck
+5. (opsional) import signing secrets / fallback debug keystore
+6. `tauri android init` + patch native Android
+7. Build APK release
+8. Upload artifact + publish GitHub Release (tag `latest`)
 
 ---
 
 ## Penyimpanan Data & Privasi
 
-- Sebagian besar preferensi, riwayat, log, preset, dan snapshot disimpan **secara lokal di perangkat** (localStorage/web storage pada UI serta SharedPreferences pada sisi native).
-- Tidak ada backend Mandala Net bawaan; request HTTP/DNS/ping dilakukan langsung dari perangkat ke tujuan yang dipilih pengguna.
-- Ekspor laporan/CSV/JSON dibuat di sisi klien dan diunduh/dibagikan oleh pengguna.
-- Kredensial keystore sebaiknya disimpan sebagai GitHub Secrets dan tidak dipublikasikan.
+- Mayoritas data disimpan **lokal di perangkat** (localStorage/app storage Android).
+- Tidak ada backend cloud wajib untuk fungsi utama.
+- Fitur jaringan (speed test/DNS/HTTP check/Mandala Pair endpoint remote) memproses data sesuai aksi pengguna.
+- Mandala Pair native server berjalan lokal; token dipakai untuk akses endpoint lokal.
 
 ---
 
-## Fallback Web/Desktop
+## Batasan yang Jujur
 
-Pada web/desktop, UI tetap dapat digunakan dengan aman:
-- Data referensi, kalkulator jaringan, tools ProxyPin, command palette, pengaturan, ekspor/impor, dan sebagian analisis berjalan lokal di browser.
-- Fitur native Android (VpnService firewall/VPN, call screening, telephony/sinyal seluler native, redialer otomatis, mock location service, kamera/galeri, widget) membutuhkan build Android.
-- Engine Wi-Fi analyzer otomatis fallback ke implementasi TypeScript bila Rust/Tauri tidak tersedia.
+- **Validasi device Android fisik tetap diperlukan** untuk memastikan perilaku real-device/ROM tertentu (auto-call redial, deteksi SSID/tower aktual, koneksi VPN nyata, simpan galeri, widget launcher, notifikasi/status bar ROM).
+- **OpenVPN3 tunnel engine penuh** belum terintegrasi di repo ini; modul VPN saat ini fokus pada manajemen/profil/validasi/kontrol service native yang tersedia.
+- **ProxyPin** di Mandala adalah toolbox/workflow (request/rules/HAR/tools), **bukan** engine MITM/CA capture/rewrite trafik aplikasi lain.
+- **Mandala Pair** menyediakan server lokal mandiri (web UI + WS relay + storage/inbox/download/token/checksum/resumable/E2EE payload). Mode P2P/WebRTC penuh gaya PairDrop tetap membutuhkan server/client PairDrop kompatibel.
 
 ---
 
 ## Troubleshooting
 
-- **Patcher melaporkan project Android belum ada**: jalankan `npm run tauri:android:init` terlebih dahulu.
-- **Build Android gagal karena SDK/NDK**: pastikan platform 35, build-tools 35.0.0, NDK 27.0.12077973, dan JDK 21 terpasang.
-- **Firewall tidak aktif**: selesaikan dialog persetujuan VPN Android saat pertama kali diaktifkan.
-- **Mock location tidak berpindah**: pastikan Mandala Net dipilih di Opsi Pengembang dan izin lokasi diberikan.
-- **Widget tidak ter-update**: tambahkan ulang widget atau picu refresh dari aplikasi/perubahan konektivitas.
-- **Build web gagal karena unused variable**: `tsconfig.json` mengaktifkan `noUnusedLocals` dan `noUnusedParameters`; bersihkan import/variabel yang tidak terpakai.
+- **CI gagal dependency Android (`429`/network Maven):** biasanya gangguan sementara registry; jalankan ulang workflow.
+- **Fitur Android tidak aktif di browser:** jalankan sebagai APK Android (Tauri) dan berikan izin terkait.
+- **SSID/tower kosong:** pastikan izin lokasi + layanan lokasi aktif (kebutuhan Android).
+- **Mock location tidak berjalan:** aktifkan Developer Options dan pilih Mandala Net sebagai mock location app.
+- **Mandala Pair tidak terhubung:** pastikan server aktif, perangkat satu jaringan, dan URL/token benar.
 
 ---
 
-Butuh detail signing dan kredensial fallback? Lihat [`keystore/README.md`](keystore/README.md).
+## Lisensi & Developer
+
+- Lisensi: **MIT** (lihat [`LICENSE`](./LICENSE))
+- Developer: **Ahmad Basith S.Tr.I.P**
+
+Copyright (c) 2026 Ahmad Basith S.Tr.I.P
