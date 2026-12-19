@@ -80,6 +80,8 @@ export default function WifiAnalyzerCard() {
   const [view, setView] = useState<ViewId>('ap');
   const [onlySecure, setOnlySecure] = useState(false);
   const [minRssi, setMinRssi] = useState(-100);
+  const [showHidden, setShowHidden] = useState(true);
+  const [compactView, setCompactView] = useState(false);
   const [autoScan, setAutoScan] = useState(true);
   const [intervalSec, setIntervalSec] = useState(10);
   const [selected, setSelected] = useState<string>('');
@@ -396,6 +398,8 @@ export default function WifiAnalyzerCard() {
             </select>
           </label>
           <button className={`chip`} style={{ cursor:'pointer', color: onlySecure ? 'var(--good)' : 'var(--muted)' }} onClick={() => setOnlySecure(v=>!v)}>{onlySecure ? '✓ ' : ''}Sembunyikan Open/WEP</button>
+          <button className={`chip`} style={{ cursor:'pointer', color: !showHidden ? 'var(--accent)' : 'var(--muted)' }} onClick={() => setShowHidden(v=>!v)}>{!showHidden ? '✓ ' : ''}Sembunyikan SSID Hidden</button>
+          <button className={`chip`} style={{ cursor:'pointer', color: compactView ? 'var(--accent)' : 'var(--muted)' }} onClick={() => setCompactView(v=>!v)}>{compactView ? '✓ ' : ''}Tampilan Ringkas</button>
           <button className="btn-ghost" onClick={exportCsv} style={{ padding:'7px 10px', display:'inline-flex', gap:6, alignItems:'center' }}><Download size={14}/> CSV</button>
           <button className="btn-ghost" onClick={exportJson} style={{ padding:'7px 10px', display:'inline-flex', gap:6, alignItems:'center' }}><Download size={14}/> JSON</button>
           <button className="btn-ghost" onClick={copySelected} style={{ padding:'7px 10px', display:'inline-flex', gap:6, alignItems:'center' }}><Copy size={14}/> Copy Detail</button>
@@ -562,13 +566,13 @@ export default function WifiAnalyzerCard() {
                       <div style={{ fontWeight: 800, color: 'var(--text)', fontSize: 14, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                         {n.ssid || <span style={{ color: 'var(--muted)', fontStyle: 'italic' }}>(Hidden SSID)</span>}
                       </div>
-                      <div style={{ fontSize: 11, color: 'var(--muted)', marginTop: 3, fontFamily: 'var(--mono)', wordBreak:'break-all' }}>{n.bssid}{n._vendor ? ` • ${n._vendor}` : ''}</div>
+                      {!compactView && <div style={{ fontSize: 11, color: 'var(--muted)', marginTop: 3, fontFamily: 'var(--mono)', wordBreak:'break-all' }}>{n.bssid}{n._vendor ? ` • ${n._vendor}` : ''}</div>}
                       <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 8 }}>
                         <span className="chip">{bandLabel(n.frequency)} • CH {n._ch || '-'}</span>
-                        <span className="chip">{n.frequency} MHz</span>
-                        <span className="chip">{n.bandwidth || channelWidth(n.frequency)}</span>
+                        {!compactView && <span className="chip">{n.frequency} MHz</span>}
+                        {!compactView && <span className="chip">{n.bandwidth || channelWidth(n.frequency)}</span>}
                         <span className="chip" style={{ color: sec.tone, borderColor: `color-mix(in srgb, ${sec.tone} 35%, transparent)` }}>{sec.label}</span>
-                        <span className="chip">~{n._dist}</span>
+                        {!compactView && <span className="chip">~{n._dist}</span>}
                       </div>
                     </div>
                   </div>
