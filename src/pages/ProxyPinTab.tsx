@@ -4,7 +4,7 @@ import { PageHeader, SectionCard, InfoNote, Chip } from '../components/ui';
 import CustomSelect from '../components/CustomSelect';
 import { showAlert } from '../lib/uiDialog';
 
-type ToolId = 'proxy' | 'request' | 'history' | 'encode' | 'hash' | 'timestamp' | 'json' | 'regex' | 'diff' | 'url' | 'jwt';
+type ToolId = 'proxy' | 'request' | 'history' | 'encode' | 'hash' | 'timestamp' | 'json' | 'regex' | 'diff' | 'url' | 'jwt' | 'ws';
 const toolTabs: { id: ToolId; label: string }[] = [
   { id: 'proxy', label: 'Proxy' },
   { id: 'request', label: 'Request' },
@@ -17,6 +17,7 @@ const toolTabs: { id: ToolId; label: string }[] = [
   { id: 'json', label: 'JSON' },
   { id: 'regex', label: 'Regex' },
   { id: 'diff', label: 'Diff' },
+  { id: 'ws', label: 'WebSocket' },
 ];
 
 function useLocal<T>(key: string, initial: T) {
@@ -55,6 +56,11 @@ export default function ProxyPinTab() {
   const [diffA, setDiffA] = useState('foo\nbar\nbaz'); const [diffB, setDiffB] = useState('foo\nbar2\nbaz\nnew'); 
   const [urlIn, setUrlIn] = useState('https://example.com/path?name=mandala&id=1'); const [urlOut, setUrlOut] = useState('');
   const [jwtIn, setJwtIn] = useState(''); const [jwtOut, setJwtOut] = useState('');
+  const [wsUrl, setWsUrl] = useState('wss://echo.websocket.events');
+  const [wsMsg, setWsMsg] = useState('hello mandala');
+  const [wsLog, setWsLog] = useState<string[]>([]);
+  const [wsConnected, setWsConnected] = useState(false);
+  const wsRef = (globalThis as any).__mandalaWsRef || ((globalThis as any).__mandalaWsRef = { current: null as WebSocket | null });
   const diffRows = useMemo(() => simpleDiff(diffA, diffB), [diffA, diffB]);
   const filteredHistory = useMemo(() => history.filter(h => !filter || `${h.method} ${h.url} ${h.status}`.toLowerCase().includes(filter.toLowerCase())), [history, filter]);
 
@@ -106,6 +112,26 @@ export default function ProxyPinTab() {
     const blob = new Blob([JSON.stringify(history, null, 2)], { type: 'application/json' });
     const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `mandala-proxy-history-${Date.now()}.json`; a.click(); URL.revokeObjectURL(a.href);
   };
+
+  const wsConnect = () => {
+    try {
+      if (wsRef.current) { try { wsRef.current.close(); } catch {} }
+      const ws = new WebSocket(wsUrl);
+      wsRef.current = ws;
+      setWsLog(l => [`[${new Date().toLocaleTimeString()}] connecting ${wsUrl}`, ...l].slice(0,200));
+      ws.onopen = () => { setWsConnected(true); setWsLog(l => [`[${new Date().toLocaleTimeString()}] connected`, ...l].slice(0,200)); };
+      ws.onmessage = (ev) => setWsLog(l => [`[${new Date().toLocaleTimeString()}] <- ${String(ev.data).slice(0,2000)}`, ...l].slice(0,200));
+      ws.onerror = () => setWsLog(l => [`[${new Date().toLocaleTimeString()}] error`, ...l].slice(0,200));
+      ws.onclose = () => { setWsConnected(false); setWsLog(l => [`[${new Date().toLocaleTimeString()}] closed`, ...l].slice(0,200)); };
+    } catch (e:any) { setWsLog(l => [`[${new Date().toLocaleTimeString()}] ${e?.message||e}`, ...l].slice(0,200)); }
+  };
+  const wsSend = () => {
+    const ws = wsRef.current;
+    if (!ws || ws.readyState !== 1) { showAlert('WebSocket belum terhubung.', { title:'WebSocket' }); return; }
+    ws.send(wsMsg);
+    setWsLog(l => [`[${new Date().toLocaleTimeString()}] -> ${wsMsg}`, ...l].slice(0,200));
+  };
+  const wsDisconnect = () => { try { wsRef.current?.close(); } catch {} wsRef.current = null; setWsConnected(false); };
 
   return (
     <div className="fade-in" style={{ display:'grid', gap: 16, minWidth: 0 }}>
@@ -297,6 +323,24 @@ export default function ProxyPinTab() {
             </div>
             <div className="card-soft" style={{ padding: 10, maxHeight: 260, overflow:'auto', fontFamily:'ui-monospace,monospace', fontSize: 12, lineHeight: 1.7 }}>
               {diffRows.map((r,i)=>(<div key={i} style={{ whiteSpace:'pre-wrap', color: r.t==='add' ? 'var(--good)' : r.t==='del' ? 'var(--bad)' : 'var(--muted)' }}>{r.t==='add'?'+ ':r.t==='del'?'- ':'  '}{r.l}</div>))}
+            </div>
+          </div>
+        </SectionCard>
+      )}
+
+      {tool === 'ws' && (
+        <SectionCard title="WebSocket Tester" icon={<Link2 size={16} color="var(--accent)" />} right={<Chip tone={wsConnected ? 'var(--good)' : 'var(--muted)'}>{wsConnected ? 'Connected' : 'Disconnected'}</Chip>}>
+          <div style={{ display:'grid', gap: 10 }}>
+            <input className="input" value={wsUrl} onChange={e=>setWsUrl(e.target.value)} placeholder="wss://..." />
+            <div style={{ display:'flex', gap: 8, flexWrap:'wrap' }}>
+              <button className="btn-primary" onClick={wsConnect}>Connect</button>
+              <button className="btn-ghost" onClick={wsDisconnect}>Disconnect</button>
+              <button className="btn-ghost" onClick={()=>setWsLog([])}>Clear Log</button>
+            </div>
+            <textarea className="input" style={{ minHeight: 80, fontFamily:'ui-monospace,monospace' }} value={wsMsg} onChange={e=>setWsMsg(e.target.value)} placeholder="Message..." />
+            <button className="btn-ghost" onClick={wsSend} style={{ width:'fit-content' }}>Send Message</button>
+            <div className="card-soft" style={{ padding: 10, maxHeight: 240, overflow:'auto', fontFamily:'ui-monospace,monospace', fontSize: 12, lineHeight: 1.7 }}>
+              {wsLog.length === 0 ? <div style={{ color:'var(--muted)' }}>Belum ada log.</div> : wsLog.map((l,i)=><div key={i} style={{ whiteSpace:'pre-wrap', color:'var(--text)' }}>{l}</div>)}
             </div>
           </div>
         </SectionCard>
