@@ -1,5 +1,4 @@
-import type { DeviceSnapshot, SignalInfo, BlockedCall } from '../types';
-import type { SpeedHistoryEntry } from './speedHistory';
+import type { DeviceSnapshot, SignalInfo } from '../types';
 
 export function buildDeviceReportMarkdown(s: DeviceSnapshot): string {
   return [
@@ -44,38 +43,6 @@ export function buildSignalSnapshotText(s: SignalInfo): string {
     s.isDualSim ? `SIM 2: ${s.sim2Carrier} | ${s.sim2Dbm} dBm | ${s.sim2Band} | CID: ${s.sim2Cid}` : '',
     `Wi-Fi: ${s.isWifiConnected ? `${s.wifiSsid} (${s.wifiDbm} dBm, CH ${s.wifiChannel}, ${s.wifiLinkSpeed} Mbps, IP ${s.wifiIp})` : 'Disconnected'}`,
   ].filter(Boolean).join('\n');
-}
-
-export function toCsv(headers: string[], rows: Array<Array<string | number | boolean | null | undefined>>): string {
-  const esc = (v: unknown) => {
-    const str = String(v ?? '');
-    if (/[",\n]/.test(str)) return `"${str.replace(/"/g, '""')}"`;
-    return str;
-  };
-  return [headers.map(esc).join(','), ...rows.map((r) => r.map(esc).join(','))].join('\n');
-}
-
-export function speedHistoryToCsv(items: SpeedHistoryEntry[]): string {
-  return toCsv(
-    ['timestamp', 'server', 'download_mbps', 'upload_mbps', 'ping_ms', 'jitter_ms', 'packet_loss', 'loaded_ping_ms'],
-    items.map((x) => [
-      new Date(x.ts).toISOString(),
-      x.serverName || '',
-      x.downloadMbps.toFixed(2),
-      x.uploadMbps.toFixed(2),
-      x.pingMs.toFixed(1),
-      x.jitterMs.toFixed(1),
-      x.packetLoss.toFixed(1),
-      typeof x.loadedPingMs === 'number' ? x.loadedPingMs.toFixed(1) : '',
-    ])
-  );
-}
-
-export function blockedCallsToCsv(items: BlockedCall[]): string {
-  return toCsv(
-    ['timestamp', 'phone_number', 'action'],
-    items.map((c) => [new Date(c.timestamp).toISOString(), c.phoneNumber, c.rxtype])
-  );
 }
 
 export function downloadTextFile(filename: string, content: string, mime = 'text/plain;charset=utf-8') {
