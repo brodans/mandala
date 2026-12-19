@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { Copy, Fingerprint } from 'lucide-react';
 import { analyzeMac } from '../lib/macLookup';
+import { ouiDbSize } from '../lib/oui';
 import { copyToClipboard } from '../lib/clipboard';
 import { Chip, Row, SectionCard } from './ui';
 
@@ -51,6 +52,7 @@ export default function MacLookupCard() {
             />
           ))}
           <div style={{ fontSize: 11.5, color: 'var(--muted)', marginTop: 8 }}>{res.note}</div>
+          <div style={{ fontSize: 11, color: 'var(--muted2)', marginTop: 4 }}>Database OUI lokal: {ouiDbSize().toLocaleString('id-ID')} prefix (offline)</div>
         </div>
       )}
     </SectionCard>

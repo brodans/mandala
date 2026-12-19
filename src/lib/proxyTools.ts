@@ -336,3 +336,20 @@ export function envRowsToRecord(rows: EnvRow[]): EnvVars {
   }
   return out;
 }
+
+/** Trigger a client-side file download for text content. */
+export function downloadTextFile(filename: string, content: string, mime = 'application/json'): void {
+  try {
+    const blob = new Blob([content], { type: mime });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 500);
+  } catch {
+    // download may be blocked in some embedded WebViews
+  }
+}
