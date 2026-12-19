@@ -146,6 +146,11 @@ export default function ProxyPinTab() {
               <button className="btn-primary" onClick={sendRequest} disabled={loadingReq} style={{ display:'inline-flex', alignItems:'center', gap: 6 }}><Play size={14}/> Send</button>
             </div>
             <label style={{ display:'grid', gap: 6 }}><span style={{ fontSize:12, color:'var(--muted)', fontWeight:700 }}>Headers (JSON)</span><textarea className="input" style={{ minHeight: 90, fontFamily:'ui-monospace,monospace' }} value={req.headers} onChange={e=>setReq(r=>({...r, headers:e.target.value}))} /></label>
+            <div style={{ display:'flex', gap: 8, flexWrap:'wrap' }}>
+              <button className="btn-ghost" style={{ padding:'6px 10px', fontSize:11 }} onClick={()=>setReq(r=>({...r, headers:'{\n  "Accept": "application/json"\n}'}))}>Preset JSON</button>
+              <button className="btn-ghost" style={{ padding:'6px 10px', fontSize:11 }} onClick={()=>setReq(r=>({...r, headers:'{\n  "Content-Type": "application/json",\n  "Accept": "application/json"\n}'}))}>Preset JSON POST</button>
+              <button className="btn-ghost" style={{ padding:'6px 10px', fontSize:11 }} onClick={()=>setReq(r=>({...r, headers:'{}'}))}>Kosongkan</button>
+            </div>
             {!['GET','HEAD'].includes(req.method) && <label style={{ display:'grid', gap: 6 }}><span style={{ fontSize:12, color:'var(--muted)', fontWeight:700 }}>Body</span><textarea className="input" style={{ minHeight: 100, fontFamily:'ui-monospace,monospace' }} value={req.body} onChange={e=>setReq(r=>({...r, body:e.target.value}))} /></label>}
             <div className="card-soft" style={{ padding: 12, display:'grid', gap: 8 }}>
               <div style={{ fontSize:12, color:'var(--muted)' }}>Status: <b style={{ color:'var(--text)' }}>{resp.status}</b></div>
