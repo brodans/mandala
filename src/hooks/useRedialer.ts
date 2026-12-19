@@ -30,6 +30,15 @@ export function useRedialer() {
 
   const start = () => {
     if (!number.trim()) { showAlert('Masukkan nomor tujuan dulu.', { title: 'Nomor Kosong' }); return; }
+    if (bridge.isNativeAndroid()) {
+      const hasCall = (bridge as any).hasPermission?.('android.permission.CALL_PHONE');
+      const hasState = (bridge as any).hasPermission?.('android.permission.READ_PHONE_STATE');
+      if (hasCall === false || hasState === false) {
+        try { bridge.requestPhonePermission(); bridge.requestNotificationPermission(); } catch {}
+        showAlert('Izin telepon belum diberikan. Izinkan CALL_PHONE dan READ_PHONE_STATE lalu tekan Mulai lagi.', { title: 'Izin Diperlukan' });
+        return;
+      }
+    }
     bridge.startRedialer(number.trim(), delay, ring, maxRetries);
     setStatus('CALLING');
     setCallCount(1);

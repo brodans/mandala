@@ -11,6 +11,12 @@ export default function RedialerTab() {
   const { number, setNumber, delay, setDelay, ring, setRing, maxRetries, setMaxRetries, status, callCount, countdown, running, start, stop } = useRedialer();
   const { presets, addPreset, removePreset, sessionLogs, recordSession, clearSessions } = useRedialPresets();
   const [hasOverlay, setHasOverlay] = useState(() => bridge.canDrawOverlays());
+  const [hasCallPerm, setHasCallPerm] = useState(() => {
+    try { return (bridge as any).hasPermission?.('android.permission.CALL_PHONE') ?? !bridge.isNativeAndroid(); } catch { return !bridge.isNativeAndroid(); }
+  });
+  const [hasPhoneStatePerm, setHasPhoneStatePerm] = useState(() => {
+    try { return (bridge as any).hasPermission?.('android.permission.READ_PHONE_STATE') ?? !bridge.isNativeAndroid(); } catch { return !bridge.isNativeAndroid(); }
+  });
 
   const handleStop = () => {
     recordSession(number, callCount, status === 'CALL_SUCCESS' ? 'CALL_SUCCESS' : 'STOPPED');
@@ -23,7 +29,13 @@ export default function RedialerTab() {
       if (picked) setNumber(picked);
     };
     window.addEventListener('mandala-contact-picked', onContact);
-    const id = window.setInterval(() => setHasOverlay(bridge.canDrawOverlays()), 1500);
+    const id = window.setInterval(() => {
+      setHasOverlay(bridge.canDrawOverlays());
+      try {
+        setHasCallPerm((bridge as any).hasPermission?.('android.permission.CALL_PHONE') ?? !bridge.isNativeAndroid());
+        setHasPhoneStatePerm((bridge as any).hasPermission?.('android.permission.READ_PHONE_STATE') ?? !bridge.isNativeAndroid());
+      } catch {}
+    }, 1500);
     return () => {
       window.removeEventListener('mandala-contact-picked', onContact);
       window.clearInterval(id);
@@ -32,23 +44,29 @@ export default function RedialerTab() {
 
   const statusLabel: Record<string, string> = {
     IDLE: 'SIAP',
+    CALLING: 'MEMANGGIL...',
     DIALING: 'MEMANGGIL...',
     RINGING: 'BERDERING...',
+    WAITING_TO_REDIAL: 'MENUNGGU REDIAL...',
     WAITING: 'MENUNGGU...',
     CALL_SUCCESS: 'TERSAMBUNG',
     FAILED: 'GAGAL',
     STOPPED: 'DIHENTIKAN',
+    PAUSED: 'DIJEDA',
     MAX_REACHED: 'BATAS TERCAPAI',
   };
 
   const statusColor: Record<string, string> = {
     IDLE: 'var(--muted)',
+    CALLING: 'var(--accent)',
     DIALING: 'var(--accent)',
     RINGING: 'var(--warn)',
+    WAITING_TO_REDIAL: 'var(--warn)',
     WAITING: 'var(--muted)',
     CALL_SUCCESS: 'var(--good)',
     FAILED: 'var(--bad)',
     STOPPED: 'var(--muted)',
+    PAUSED: 'var(--warn)',
     MAX_REACHED: 'var(--warn)',
   };
 
@@ -106,7 +124,7 @@ export default function RedialerTab() {
         <Metric label="Countdown" value={`${countdown}s`} sub="Siklus berikutnya" tone="var(--accent)" />
       </div>
 
-      <div className="card" style={{ padding: 16 }}>
+      <div className="card" style={{ padding: 16, display:'grid', gap: 12 }}>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
             <Eye size={18} color={hasOverlay ? 'var(--good)' : 'var(--warn)'} />
@@ -120,6 +138,25 @@ export default function RedialerTab() {
           {!hasOverlay && (
             <button className="btn-ghost" onClick={() => bridge.openOverlaySettings()} style={{ display: 'inline-flex', alignItems: 'center', gap: 8, padding: '8px 10px' }}>
               <Settings size={14} /> Buka Izin
+            </button>
+          )}
+        </div>
+
+        <div style={{ display:'flex', alignItems:'center', justifyContent:'space-between', gap: 12, flexWrap:'wrap', paddingTop: 10, borderTop:'1px solid var(--border-subtle)' }}>
+          <div style={{ display:'flex', alignItems:'center', gap: 10 }}>
+            <PhoneCall size={18} color={(hasCallPerm && hasPhoneStatePerm) ? 'var(--good)' : 'var(--warn)'} />
+            <div>
+              <div style={{ fontSize: 14, fontWeight: 800, color: 'var(--text)' }}>Izin Telepon (Wajib untuk Auto Redial)</div>
+              <div style={{ fontSize: 12, color: 'var(--muted)', marginTop: 2 }}>
+                {(hasCallPerm && hasPhoneStatePerm)
+                  ? 'Izin telepon aktif. Auto redial siap digunakan.'
+                  : 'Izin CALL_PHONE / READ_PHONE_STATE belum aktif. Tanpa izin ini, panggilan otomatis tidak bisa berjalan.'}
+              </div>
+            </div>
+          </div>
+          {!(hasCallPerm && hasPhoneStatePerm) && (
+            <button className="btn-primary" onClick={() => { try { bridge.requestPhonePermission(); bridge.requestNotificationPermission(); } catch {} }} style={{ display: 'inline-flex', alignItems: 'center', gap: 8, padding: '8px 12px' }}>
+              Beri Izin Telepon
             </button>
           )}
         </div>
