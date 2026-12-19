@@ -1,5 +1,5 @@
 /**
- * Wi-Fi home-screen widget configuration.
+ * Network home-screen widget configuration (Wi-Fi + mobile data).
  * The same normalized shape is persisted in Android SharedPreferences by
  * `WifiWidgetProvider` (via MandalaBridge) and read back by the widget provider.
  */
@@ -24,7 +24,7 @@ export interface WifiWidgetConfig {
 export const WIFI_WIDGET_REFRESH_OPTIONS = [0, 15, 30, 60, 180, 360] as const;
 
 export const defaultWifiWidgetConfig: WifiWidgetConfig = {
-  title: 'Mandala Wi-Fi',
+  title: 'Mandala Jaringan',
   showTitle: true,
   showStatus: true,
   showSignal: true,

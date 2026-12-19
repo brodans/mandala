@@ -61,9 +61,9 @@ class WifiWidgetProvider : AppWidgetProvider() {
             val p = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
             val rawRefresh = p.getInt("refreshMin", 30)
             val refresh = if (ALLOWED_REFRESH.contains(rawRefresh)) rawRefresh else 30
-            val rawTitle = p.getString("title", "Mandala Wi-Fi")?.replace(Regex("\\s+"), " ")?.trim().orEmpty()
+            val rawTitle = p.getString("title", "Mandala Jaringan")?.replace(Regex("\\s+"), " ")?.trim().orEmpty()
             return WidgetConfig(
-                title = (rawTitle.ifBlank { "Mandala Wi-Fi" }).take(40),
+                title = (rawTitle.ifBlank { "Mandala Jaringan" }).take(40),
                 showTitle = p.getBoolean("showTitle", true),
                 showStatus = p.getBoolean("showStatus", true),
                 showSignal = p.getBoolean("showSignal", true),
@@ -104,7 +104,7 @@ class WifiWidgetProvider : AppWidgetProvider() {
             return try {
                 val o = JSONObject(json)
                 val current = readConfig(context)
-                val title = o.optString("title", current.title).replace(Regex("\\s+"), " ").trim().take(40).ifBlank { "Mandala Wi-Fi" }
+                val title = o.optString("title", current.title).replace(Regex("\\s+"), " ").trim().take(40).ifBlank { "Mandala Jaringan" }
                 val reqRefresh = o.optInt("refreshMin", current.refreshMin)
                 val refresh = ALLOWED_REFRESH.minByOrNull { kotlin.math.abs(it - reqRefresh) } ?: 30
                 val p = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
@@ -226,9 +226,9 @@ class WifiWidgetProvider : AppWidgetProvider() {
         val refreshPi = PendingIntent.getBroadcast(context, appWidgetId + 2200, refreshIntent, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         views.setOnClickPendingIntent(R.id.widget_wifi_refresh, refreshPi)
 
-        val wifiSettingsIntent = Intent(Settings.ACTION_WIFI_SETTINGS).apply { flags = Intent.FLAG_ACTIVITY_NEW_TASK }
-        val wifiPi = PendingIntent.getActivity(context, appWidgetId + 2300, wifiSettingsIntent, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
-        views.setOnClickPendingIntent(R.id.widget_wifi_open_settings, wifiPi)
+        val settingsIntent = Intent(Settings.ACTION_WIRELESS_SETTINGS).apply { flags = Intent.FLAG_ACTIVITY_NEW_TASK }
+        val settingsPi = PendingIntent.getActivity(context, appWidgetId + 2300, settingsIntent, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+        views.setOnClickPendingIntent(R.id.widget_wifi_open_settings, settingsPi)
 
         appWidgetManager.updateAppWidget(appWidgetId, views)
     }
@@ -251,47 +251,86 @@ class WifiWidgetProvider : AppWidgetProvider() {
         return try {
             val wm = context.applicationContext.getSystemService(Context.WIFI_SERVICE) as? WifiManager
             val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
+            val tm = context.getSystemService(Context.TELEPHONY_SERVICE) as? android.telephony.TelephonyManager
             val network = cm?.activeNetwork
             val caps = cm?.getNetworkCapabilities(network)
             val isWifi = caps?.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) == true
+            val isCellular = caps?.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) == true
+            val isEthernet = caps?.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET) == true
             val wifiInfo = wm?.connectionInfo
-            val enabled = wm?.isWifiEnabled == true
+            val wifiEnabled = wm?.isWifiEnabled == true
 
-            if (!enabled) {
-                return WifiInfo("Wi-Fi Mati", "- dBm", "IP: -", "Nyalakan Wi-Fi untuk melihat detail", "OFF", 0xFF94A3B8.toInt(), "-", 0, "-", "-", "-")
-            }
-            if (!isWifi || wifiInfo == null) {
-                return WifiInfo("Tidak Terhubung", "- dBm", "IP: -", "Tap untuk membuka Wi-Fi", "DISCONNECTED", 0xFFF59E0B.toInt(), "-", 0, "-", "-", "-")
+            if (isWifi && wifiInfo != null) {
+                val rawSsid = wifiInfo.ssid?.trim('"') ?: ""
+                val ssid = when {
+                    rawSsid.isBlank() || rawSsid == "<unknown ssid>" -> "Wi-Fi Terhubung"
+                    else -> rawSsid
+                }
+                val rssi = wifiInfo.rssi
+                val level = WifiManager.calculateSignalLevel(rssi, 5)
+                val pct = ((level / 4f) * 100f).toInt().coerceIn(0, 100)
+                val link = if (wifiInfo.linkSpeed > 0) "${wifiInfo.linkSpeed} Mbps" else "-"
+                val freq = wifiInfo.frequency
+                val band = when {
+                    freq in 2400..2500 -> "2.4 GHz"
+                    freq in 4900..5900 -> "5 GHz"
+                    freq >= 5925 -> "6 GHz"
+                    freq > 0 -> "${freq} MHz"
+                    else -> "-"
+                }
+                val channel = freqToChannel(freq)
+                val ip = ipString(wifiInfo.ipAddress) ?: localIpv4() ?: "-"
+                val bssid = wifiInfo.bssid?.takeIf { it.isNotBlank() && it != "02:00:00:00:00:00" } ?: "-"
+                val security = readSecurity(context, wifiInfo.bssid)
+                val extra = "$band${if (channel > 0) " • CH $channel" else ""} • $link • $security • $bssid"
+                val signal = "$rssi dBm • $pct%"
+                return WifiInfo(ssid, signal, "IP: $ip", extra, "WIFI", 0xFF22C55E.toInt(), band, channel, link, security, bssid)
             }
 
-            val rawSsid = wifiInfo.ssid?.trim('"') ?: ""
-            val ssid = when {
-                rawSsid.isBlank() || rawSsid == "<unknown ssid>" -> "Wi-Fi Terhubung"
-                else -> rawSsid
+            if (isCellular) {
+                val carrier = tm?.networkOperatorName?.trim()?.takeIf { it.isNotBlank() } ?: "Data Seluler"
+                val ip = localIpv4() ?: "-"
+                val type = mobileTypeName(tm)
+                val signal = if (type != "-") type else "Data seluler aktif"
+                val extra = listOf(type, "IP $ip").filter { it.isNotBlank() && it != "-" && it != "IP -" }.joinToString(" • ").ifBlank { "Koneksi seluler aktif" }
+                return WifiInfo(carrier, signal, "IP: $ip", extra, "MOBILE", 0xFF38BDF8.toInt(), "-", 0, "-", "-", "-")
             }
-            val rssi = wifiInfo.rssi
-            val level = WifiManager.calculateSignalLevel(rssi, 5)
-            val pct = ((level / 4f) * 100f).toInt().coerceIn(0, 100)
-            val link = if (wifiInfo.linkSpeed > 0) "${wifiInfo.linkSpeed} Mbps" else "-"
-            val freq = wifiInfo.frequency
-            val band = when {
-                freq in 2400..2500 -> "2.4 GHz"
-                freq in 4900..5900 -> "5 GHz"
-                freq >= 5925 -> "6 GHz"
-                freq > 0 -> "${freq} MHz"
-                else -> "-"
-            }
-            val channel = freqToChannel(freq)
-            val ip = ipString(wifiInfo.ipAddress) ?: localIpv4() ?: "-"
-            val bssid = wifiInfo.bssid?.takeIf { it.isNotBlank() && it != "02:00:00:00:00:00" } ?: "-"
-            val security = readSecurity(context, wifiInfo.bssid)
-            val extra = "$band${if (channel > 0) " • CH $channel" else ""} • $link • $security • $bssid"
-            val signal = "$rssi dBm • $pct%"
 
-            WifiInfo(ssid, signal, "IP: $ip", extra, "CONNECTED", 0xFF22C55E.toInt(), band, channel, link, security, bssid)
+            if (isEthernet) {
+                val ip = localIpv4() ?: "-"
+                return WifiInfo("Ethernet", "Koneksi kabel aktif", "IP: $ip", "Ethernet • $ip", "LAN", 0xFF22C55E.toInt(), "-", 0, "-", "-", "-")
+            }
+
+            if (!wifiEnabled) {
+                return WifiInfo("Tidak Terhubung", "Wi-Fi mati • data seluler tidak aktif", "IP: -", "Nyalakan Wi-Fi atau data seluler", "OFF", 0xFF94A3B8.toInt(), "-", 0, "-", "-", "-")
+            }
+
+            WifiInfo("Tidak Terhubung", "Tidak ada jaringan aktif", "IP: -", "Buka pengaturan jaringan", "DISCONNECTED", 0xFFF59E0B.toInt(), "-", 0, "-", "-", "-")
         } catch (_: Throwable) {
-            WifiInfo("Wi-Fi", "- dBm", "IP: -", "Tidak bisa membaca data Wi-Fi", "ERROR", 0xFFEF4444.toInt(), "-", 0, "-", "-", "-")
+            WifiInfo("Jaringan", "-", "IP: -", "Tidak bisa membaca data jaringan", "ERROR", 0xFFEF4444.toInt(), "-", 0, "-", "-", "-")
         }
+    }
+
+    private fun mobileTypeName(tm: android.telephony.TelephonyManager?): String {
+        if (tm == null) return "-"
+        return try {
+            val type = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) tm.dataNetworkType else @Suppress("DEPRECATION") tm.networkType
+            when (type) {
+                android.telephony.TelephonyManager.NETWORK_TYPE_NR -> "5G NR"
+                android.telephony.TelephonyManager.NETWORK_TYPE_LTE -> "4G LTE"
+                android.telephony.TelephonyManager.NETWORK_TYPE_HSPAP,
+                android.telephony.TelephonyManager.NETWORK_TYPE_HSPA,
+                android.telephony.TelephonyManager.NETWORK_TYPE_HSDPA,
+                android.telephony.TelephonyManager.NETWORK_TYPE_HSUPA,
+                android.telephony.TelephonyManager.NETWORK_TYPE_UMTS -> "3G/HSPA"
+                android.telephony.TelephonyManager.NETWORK_TYPE_EDGE,
+                android.telephony.TelephonyManager.NETWORK_TYPE_GPRS,
+                android.telephony.TelephonyManager.NETWORK_TYPE_CDMA,
+                android.telephony.TelephonyManager.NETWORK_TYPE_1xRTT,
+                android.telephony.TelephonyManager.NETWORK_TYPE_IDEN -> "2G"
+                else -> "Data Seluler"
+            }
+        } catch (_: Throwable) { "Data Seluler" }
     }
 
     private fun readSecurity(context: Context, bssid: String?): String {

@@ -182,7 +182,7 @@ if (existsSync(manifestPath)) {
         <receiver
             android:name=".WifiWidgetProvider"
             android:exported="true"
-            android:label="Mandala Wi-Fi">
+            android:label="Mandala Jaringan">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
                 <action android:name="com.mandala.net.widget.REFRESH_WIFI" />

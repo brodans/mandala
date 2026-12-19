@@ -15,16 +15,16 @@ import {
 const fieldToggles: Array<{ key: keyof WifiWidgetConfig; label: string; hint: string }> = [
   { key: 'showTitle', label: 'Judul', hint: 'Tampilkan judul widget' },
   { key: 'showStatus', label: 'Status', hint: 'CONNECTED / OFF / DISCONNECTED' },
-  { key: 'showSignal', label: 'Sinyal', hint: 'RSSI dBm + persentase' },
-  { key: 'showIp', label: 'Alamat IP', hint: 'IP lokal Wi-Fi' },
+  { key: 'showSignal', label: 'Sinyal/Info', hint: 'RSSI dBm / tipe jaringan' },
+  { key: 'showIp', label: 'Alamat IP', hint: 'IP lokal jaringan aktif' },
   { key: 'showExtra', label: 'Baris detail', hint: 'Wadah informasi tambahan' },
-  { key: 'showBand', label: 'Band', hint: '2.4 / 5 / 6 GHz' },
-  { key: 'showChannel', label: 'Channel', hint: 'Nomor channel Wi-Fi' },
-  { key: 'showLinkSpeed', label: 'Link speed', hint: 'Kecepatan tautan Mbps' },
-  { key: 'showSecurity', label: 'Keamanan', hint: 'WPA2/WPA3/WEP/Open' },
-  { key: 'showBssid', label: 'BSSID', hint: 'MAC access point' },
+  { key: 'showBand', label: 'Band', hint: 'Band Wi-Fi (2.4 / 5 / 6 GHz)' },
+  { key: 'showChannel', label: 'Channel', hint: 'Channel Wi-Fi' },
+  { key: 'showLinkSpeed', label: 'Link speed', hint: 'Kecepatan link Wi-Fi' },
+  { key: 'showSecurity', label: 'Keamanan', hint: 'Keamanan Wi-Fi' },
+  { key: 'showBssid', label: 'BSSID', hint: 'MAC access point (Wi-Fi)' },
   { key: 'showUpdated', label: 'Waktu update', hint: 'Jam pembaruan terakhir' },
-  { key: 'showButtons', label: 'Tombol aksi', hint: 'Tombol Wi-Fi & Refresh' },
+  { key: 'showButtons', label: 'Tombol aksi', hint: 'Tombol Pengaturan & Refresh' },
 ];
 
 export default function WifiWidgetCard() {
@@ -43,20 +43,20 @@ export default function WifiWidgetCard() {
       setSavedAt(Date.now());
       showAlert(
         native
-          ? 'Konfigurasi widget Wi-Fi disimpan ke SharedPreferences Android dan widget langsung diperbarui.'
+          ? 'Konfigurasi widget jaringan disimpan ke SharedPreferences Android dan widget langsung diperbarui.'
           : 'Konfigurasi tersimpan di penyimpanan lokal preview. Widget native aktif saat aplikasi berjalan di Android.',
-        { title: 'Widget Wi-Fi' },
+        { title: 'Widget Jaringan' },
       );
     } else {
-      showAlert('Gagal menyimpan konfigurasi widget ke Android.', { title: 'Widget Wi-Fi' });
+      showAlert('Gagal menyimpan konfigurasi widget ke Android.', { title: 'Widget Jaringan' });
     }
   };
 
   const refreshNow = () => {
     if (bridge.refreshWifiWidget()) {
-      showAlert('Widget Wi-Fi diperbarui.', { title: 'Widget Wi-Fi' });
+      showAlert('Widget jaringan diperbarui.', { title: 'Widget Jaringan' });
     } else {
-      showAlert('Refresh widget hanya tersedia di aplikasi Android native.', { title: 'Widget Wi-Fi' });
+      showAlert('Refresh widget hanya tersedia di aplikasi Android native.', { title: 'Widget Jaringan' });
     }
   };
 
@@ -69,7 +69,7 @@ export default function WifiWidgetCard() {
 
   return (
     <SectionCard
-      title="Widget Wi-Fi Layar Utama"
+      title="Widget Jaringan Layar Utama"
       icon={<LayoutGrid size={16} color="var(--accent)" />}
       right={
         <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
@@ -87,7 +87,7 @@ export default function WifiWidgetCard() {
               value={config.title}
               maxLength={40}
               onChange={(e) => patch({ title: e.target.value })}
-              placeholder="Mandala Wi-Fi"
+              placeholder="Mandala Jaringan"
             />
           </label>
           <label style={{ display: 'grid', gap: 5 }}>
@@ -156,8 +156,8 @@ export default function WifiWidgetCard() {
         )}
 
         <InfoNote>
-          <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}><Smartphone size={12} /> Widget Wi-Fi Android:</span> tambahkan widget <b>Mandala Wi-Fi</b> dari layar utama. Pengaturan disimpan di SharedPreferences Android
-          (<code style={{ fontFamily: 'var(--mono)', fontSize: 10.5 }}>mandala_wifi_widget</code>) dan dibaca langsung oleh provider widget; interval refresh memakai AlarmManager agar tetap hemat baterai. Perubahan Wi-Fi (konek/putus/ganti jaringan) tetap memicu update otomatis.
+          <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}><Smartphone size={12} /> Widget Jaringan Android:</span> tambahkan widget <b>Mandala Wi-Fi</b> (nama provider) dari layar utama. Widget sekarang menampilkan jaringan aktif (Wi-Fi atau data seluler). Pengaturan disimpan di SharedPreferences Android
+          (<code style={{ fontFamily: 'var(--mono)', fontSize: 10.5 }}>mandala_wifi_widget</code>) dan dibaca langsung oleh provider widget; interval refresh memakai AlarmManager agar hemat baterai. Perubahan konektivitas memicu update otomatis.
         </InfoNote>
       </div>
     </SectionCard>
