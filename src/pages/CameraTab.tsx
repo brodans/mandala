@@ -3,7 +3,7 @@ import { Camera, Download, Image as ImageIcon, MapPin, RefreshCw, Settings2, Swi
 import { PageHeader, SectionCard } from '../components/ui';
 import CustomSelect from '../components/CustomSelect';
 import { showAlert } from '../lib/uiDialog';
-import { saveImageBase64 } from '../lib/bridge';
+import { reverseGeocode, saveImageBase64 } from '../lib/bridge';
 
 type WmType = 'default' | 'simple';
 type WmConfig = {
@@ -119,6 +119,7 @@ async function loadImage(src: string): Promise<HTMLImageElement> {
 export default function CameraTab() {
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
+  const startReqRef = useRef(0);
   const [ready, setReady] = useState(false);
   const [error, setError] = useState('');
   const [facing, setFacing] = useState<'environment' | 'user'>('environment');
@@ -131,12 +132,20 @@ export default function CameraTab() {
   useEffect(() => { saveConfig(cfg); }, [cfg]);
 
   const stopCamera = () => {
-    streamRef.current?.getTracks().forEach(t => t.stop());
+    try {
+      const video = videoRef.current;
+      if (video) {
+        video.pause();
+        video.srcObject = null;
+      }
+    } catch {}
+    try { streamRef.current?.getTracks().forEach(t => t.stop()); } catch {}
     streamRef.current = null;
     setReady(false);
   };
 
   const startCamera = async (face = facing) => {
+    const req = ++startReqRef.current;
     setError('');
     try {
       stopCamera();
@@ -144,13 +153,48 @@ export default function CameraTab() {
         video: { facingMode: { ideal: face }, width: { ideal: 1920 }, height: { ideal: 1080 } },
         audio: false,
       });
-      streamRef.current = stream;
-      if (videoRef.current) {
-        videoRef.current.srcObject = stream;
-        await videoRef.current.play();
+      if (req !== startReqRef.current) {
+        stream.getTracks().forEach((t) => t.stop());
+        return;
       }
+      streamRef.current = stream;
+      const video = videoRef.current;
+      if (video) {
+        video.srcObject = stream;
+        // Wait for metadata so play() is stable.
+        await new Promise<void>((resolve) => {
+          if (video.readyState >= 1) return resolve();
+          const onReady = () => { video.removeEventListener('loadedmetadata', onReady); resolve(); };
+          video.addEventListener('loadedmetadata', onReady);
+          setTimeout(() => { video.removeEventListener('loadedmetadata', onReady); resolve(); }, 1200);
+        });
+        if (req !== startReqRef.current || video.srcObject !== stream) {
+          stream.getTracks().forEach((t) => t.stop());
+          return;
+        }
+        try {
+          await video.play();
+        } catch (e: any) {
+          const name = e?.name || '';
+          // Ignore interruption caused by rapid source changes; retry once.
+          if (name === 'AbortError') {
+            await new Promise((r) => setTimeout(r, 150));
+            if (req === startReqRef.current && video.srcObject === stream) {
+              try { await video.play(); } catch (e2: any) {
+                if (e2?.name !== 'AbortError') throw e2;
+              }
+            }
+          } else if (name === 'NotAllowedError') {
+            throw e;
+          } else {
+            throw e;
+          }
+        }
+      }
+      if (req !== startReqRef.current) return;
       setReady(true);
     } catch (e: any) {
+      if (req !== startReqRef.current) return;
       setError(e?.message || 'Kamera tidak bisa diakses. Pastikan izin kamera diberikan.');
       setReady(false);
     }
@@ -172,9 +216,22 @@ export default function CameraTab() {
     setBusyGeo(true);
     try {
       const pos = await new Promise<GeolocationPosition>((resolve, reject) => {
-        navigator.geolocation.getCurrentPosition(resolve, reject, { enableHighAccuracy: true, timeout: 10000 });
+        navigator.geolocation.getCurrentPosition(resolve, reject, { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 });
       });
-      setCfg(c => ({ ...c, lat: pos.coords.latitude.toFixed(6), lng: pos.coords.longitude.toFixed(6) }));
+      const lat = pos.coords.latitude;
+      const lng = pos.coords.longitude;
+      let address = '';
+      try {
+        const rg = await reverseGeocode(lat, lng);
+        if (rg?.ok && rg.display) address = rg.display;
+      } catch {}
+      setCfg(c => ({
+        ...c,
+        lat: lat.toFixed(6),
+        lng: lng.toFixed(6),
+        address: address || c.address,
+        showAddress: address ? true : c.showAddress,
+      }));
     } catch (e: any) {
       showAlert(e?.message || 'Gagal mengambil lokasi. Aktifkan GPS dan izin lokasi.', { title: 'Lokasi Gagal' });
     } finally {

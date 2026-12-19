@@ -78,6 +78,7 @@ declare global {
       setWifiWidgetConfig?: (json: string) => boolean;
       refreshWifiWidget?: () => boolean;
       openMockLocationSettings?: () => void;
+      reverseGeocode?: (lat: number, lng: number) => string;
     };
     __MANDALA_NATIVE__?: boolean;
   }
@@ -451,6 +452,20 @@ export function openMockLocationSettingsNative(): boolean {
     return true;
   }
   return false;
+}
+
+export async function reverseGeocode(lat: number, lng: number): Promise<{ ok: boolean; display: string; line?: string; short?: string; error?: string }> {
+  if (hasAndroid() && window.AndroidMandala?.reverseGeocode) {
+    return safeJson(window.AndroidMandala.reverseGeocode(lat, lng), { ok: false, display: '' });
+  }
+  try {
+    const r = await fetch(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${encodeURIComponent(lat)}&lon=${encodeURIComponent(lng)}`, { headers: { 'Accept': 'application/json' } });
+    const j = await r.json();
+    const display = String(j?.display_name || '').trim();
+    return { ok: !!display, display, line: display, short: display };
+  } catch (e: any) {
+    return { ok: false, display: '', error: e?.message || String(e) };
+  }
 }
 
 

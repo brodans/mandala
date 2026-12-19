@@ -1084,6 +1084,52 @@ class MandalaBridge(private val activity: Activity) {
         openDeveloperSettingsCompat()
     } }
 
+    @JavascriptInterface
+    fun reverseGeocode(lat: Double, lng: Double): String {
+        return try {
+            val geocoder = android.location.Geocoder(activity, java.util.Locale("id", "ID"))
+            @Suppress("DEPRECATION")
+            val addresses = geocoder.getFromLocation(lat, lng, 1)
+            val a = addresses?.firstOrNull()
+            if (a != null) {
+                val line = try { a.getAddressLine(0)?.trim().orEmpty() } catch (_: Exception) { "" }
+                val parts = listOfNotNull(
+                    a.subLocality?.takeIf { it.isNotBlank() },
+                    a.locality?.takeIf { it.isNotBlank() },
+                    a.subAdminArea?.takeIf { it.isNotBlank() },
+                    a.adminArea?.takeIf { it.isNotBlank() }
+                ).distinct()
+                val short = parts.joinToString(", ")
+                val display = when {
+                    line.isNotBlank() -> line
+                    short.isNotBlank() -> short
+                    else -> ""
+                }
+                val o = JSONObject()
+                o.put("ok", true)
+                o.put("display", display)
+                o.put("line", line)
+                o.put("short", short)
+                o.put("locality", a.locality ?: "")
+                o.put("subAdminArea", a.subAdminArea ?: "")
+                o.put("adminArea", a.adminArea ?: "")
+                o.put("country", a.countryName ?: "")
+                o.put("postalCode", a.postalCode ?: "")
+                o.toString()
+            } else {
+                "{\"ok\":false,\"display\":\"\"}"
+            }
+        } catch (e: Exception) {
+            try {
+                val o = JSONObject()
+                o.put("ok", false)
+                o.put("display", "")
+                o.put("error", e.message ?: "reverse geocode failed")
+                o.toString()
+            } catch (_: Exception) { "{\"ok\":false,\"display\":\"\"}" }
+        }
+    }
+
     private fun safeStart(intent: Intent) {
         try { intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK); activity.startActivity(intent) } catch (_: Exception) {}
     }
