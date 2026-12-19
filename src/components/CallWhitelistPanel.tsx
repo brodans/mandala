@@ -69,7 +69,7 @@ export default function CallWhitelistPanel() {
           />
         </div>
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-          <input className="input" placeholder="Catatan (mis. Spam Telemarketing)" value={note} onChange={(e) => setNote(e.target.value)} style={{ flex: '1 1 200px' }} />
+          <input className="input" placeholder="Catatan (opsional)" value={note} onChange={(e) => setNote(e.target.value)} style={{ flex: '1 1 200px' }} />
           <button className="btn-primary" onClick={handleAdd} style={{ display: 'inline-flex', alignItems: 'center', gap: 6, padding: '10px 16px' }}>
             <Plus size={15} /> Tambah
           </button>

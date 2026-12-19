@@ -10,7 +10,7 @@ import {
   WifiOff,
 } from 'lucide-react';
 import type { WifiNetwork } from '../types';
-import { SectionCard, Metric, EmptyState, InfoNote, Chip } from './ui';
+import { SectionCard, Metric, EmptyState, Chip } from './ui';
 import {
   getWifiScan,
   hasPermission,
@@ -217,11 +217,6 @@ export default function WifiPostureAudit() {
           <Metric label="SSID Ganda" value={audit.evilTwins.length} sub="Cek evil twin" tone={audit.evilTwins.length ? 'var(--warn)' : 'var(--good)'} />
         </div>
 
-        <InfoNote>
-          Audit ini hanya membaca hasil scan (SSID, BSSID, capability keamanan) dan bersifat defensif — tidak mengirim paket deauth,
-          tidak membuat access point palsu, dan tidak menangkap data. Capability string berasal dari laporan AP; verifikasi konfigurasi
-          router Anda untuk kepastian penuh.
-        </InfoNote>
       </SectionCard>
 
       {audit.evilTwins.length > 0 && (
@@ -268,10 +263,6 @@ export default function WifiPostureAudit() {
               </div>
             ))}
           </div>
-          <InfoNote>
-            SSID yang sama dapat berasal dari mesh/extender yang sah. Waspadai bila ada BSSID dengan keamanan terbuka/lemah memakai nama
-            yang sama dengan jaringan Anda, terutama saat diminta login ulang atau memasukkan kata sandi.
-          </InfoNote>
         </SectionCard>
       )}
 

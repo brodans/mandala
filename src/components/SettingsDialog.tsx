@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Download, Settings, Trash2, Upload, X, CheckCircle2, AlertCircle } from 'lucide-react';
-import { InfoNote } from './ui';
+
 import { clearAllSettings, exportSettings, importSettings, runDiagnostics, type DiagnosticResult } from '../lib/diagnostics';
 import { showConfirm } from '../lib/uiDialog';
 import { notify } from '../lib/notifications';
@@ -125,9 +125,6 @@ export default function SettingsDialog({ onClose }: Props) {
                 </div>
               ))}
             </div>
-            <InfoNote>
-              Diagnostik ini memeriksa runtime web/Tauri. Fitur native Android (telephony, VPN firewall, call screening, redialer) akan aktif penuh pada build Android.
-            </InfoNote>
           </div>
         </div>
       </div>

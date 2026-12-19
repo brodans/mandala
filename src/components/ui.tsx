@@ -76,24 +76,6 @@ export function EmptyState({ text, icon }: { text: string; icon?: React.ReactNod
   );
 }
 
-export function InfoNote({ children }: { children: React.ReactNode }) {
-  return (
-    <div
-      style={{
-        marginTop: 14,
-        padding: 14,
-        borderRadius: 14,
-        background: 'var(--note-bg)',
-        border: '1px solid var(--note-border)',
-        color: 'var(--muted)',
-        fontSize: 12,
-        lineHeight: 1.65,
-      }}
-    >
-      {children}
-    </div>
-  );
-}
 
 export function WarnNote({ children }: { children: React.ReactNode }) {
   return (

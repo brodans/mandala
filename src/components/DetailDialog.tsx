@@ -154,7 +154,6 @@ export default function DetailDialog({ initialSection = 0, onClose }: Props) {
             <div style={{ display: 'grid', gap: 10, fontSize: 12.5, lineHeight: 1.7, color: 'var(--muted)' }}>
               <div><b style={{ color: 'var(--text)' }}>1. Buka Menu Rahasia (Radio Info):</b> Gunakan tab Force untuk membuka menu diagnostik telephony (*#*#4636#*#*) secara langsung.</div>
               <div><b style={{ color: 'var(--text)' }}>2. Pilih Mode LTE/NR Only:</b> Kunci sinyal agar tidak turun ke 3G/2G saat sinyal lemah di daerah padat.</div>
-              <div><b style={{ color: 'var(--text)' }}>3. Catatan Panggilan/SMS:</b> Jika operator belum mendukung VoLTE, kembalikan ke mode Auto agar panggilan suara tetap masuk.</div>
             </div>
           )}
 

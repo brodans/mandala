@@ -1,7 +1,7 @@
 import CustomSelect from './CustomSelect';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Copy, Download, Eye, Radar, RefreshCw, RotateCcw, Search, Share2, Trash2, Upload, Wifi, WifiOff } from 'lucide-react';
-import { SectionCard, EmptyState, Chip, Metric, InfoNote } from './ui';
+import { SectionCard, EmptyState, Chip, Metric } from './ui';
 import type { WifiNetwork } from '../types';
 import { getWifiScan, hasPermission, requestLocationPermission, shareText } from '../lib/bridge';
 import { dbmLevel } from '../lib/format';
@@ -779,7 +779,6 @@ export default function WifiAnalyzerCard() {
                 </div>
               );
             })}
-            <InfoNote>Snapshot menyimpan daftar AP lengkap (SSID, BSSID, RSSI, channel, frekuensi, keamanan, bandwidth) beserta ringkasan per band. Snapshot dapat diekspor/diimpor JSON, dimuat ulang ke analyzer (auto scan dijeda), dan dibandingkan dengan hasil scan live untuk melihat AP baru/hilang/perubahan RSSI & channel.</InfoNote>
           </div>
         )}
       </div>

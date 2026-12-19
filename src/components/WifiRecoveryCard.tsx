@@ -10,7 +10,7 @@ import {
   WifiOff,
   Wrench,
 } from 'lucide-react';
-import { SectionCard, Metric, Chip, InfoNote, EmptyState } from './ui';
+import { SectionCard, Metric, Chip, EmptyState } from './ui';
 import {
   getWifiRecoveryInfo,
   isNativeAndroid,
@@ -85,9 +85,6 @@ export default function WifiRecoveryCard() {
         <EmptyState icon={<WifiOff size={20} />} text="Diagnostik Wi-Fi native tersedia di aplikasi Android. Di browser, gunakan panel Wi-Fi sistem perangkat." />
       )}
 
-      {native && !supported && (
-        <InfoNote>Bridge Wi-Fi recovery belum tersedia pada build Android ini. Perbarui APK untuk mengaktifkan diagnostik native.</InfoNote>
-      )}
 
       {info && (
         <div style={{ display: 'grid', gap: 12 }}>
