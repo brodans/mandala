@@ -88,9 +88,9 @@ export default function SpeedControlCard({ state, serverId, setServerId, servers
           )}
         </div>
 
-        <div style={{ padding: '8px 0 2px' }}>
+        <div style={{ padding: '10px 0 4px', borderRadius: 16, background: 'linear-gradient(180deg, rgba(96,165,250,0.04), rgba(0,0,0,0))' }}>
           <SpeedGauge value={gaugeValue} phase={state.phase} />
-          <div style={{ display:'flex', justifyContent:'center', gap:8, flexWrap:'wrap', marginTop: 10 }}>
+          <div style={{ display:'flex', justifyContent:'center', gap:8, flexWrap:'wrap', marginTop: 6 }}>
             {[
               ['ping','Ping'],
               ['download','Download'],
