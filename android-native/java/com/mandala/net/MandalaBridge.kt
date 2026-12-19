@@ -316,10 +316,10 @@ class MandalaBridge(private val activity: Activity) {
             o.put("density", dev.density)
 
             o.put("totalRam", dev.totalRam)
-            o.put("usedRam", "-")
+            o.put("usedRam", dev.usedRam)
             o.put("availRam", dev.availableRam)
             o.put("totalStorage", dev.totalStorage)
-            o.put("usedStorage", "-")
+            o.put("usedStorage", dev.usedStorage)
             o.put("availStorage", dev.availableStorage)
 
             o.put("cpuModel", "${cpu.socVendor} ${cpu.socName}".trim())
