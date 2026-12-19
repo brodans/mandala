@@ -8,6 +8,10 @@ import {
   b64Encode,
   buildCurl,
   buildFetch,
+  applyEnvToRequest,
+  envRowsToRecord,
+  missingEnvVars,
+  type EnvRow,
   convertTimestamp,
   copyText,
   decodeJwt,
@@ -28,13 +32,14 @@ import {
   type ProxyHistoryItem,
 } from '../lib/proxyTools';
 
-type ToolId = 'proxy' | 'request' | 'history' | 'favorites' | 'rules' | 'encode' | 'hash' | 'timestamp' | 'json' | 'regex' | 'diff' | 'url' | 'jwt' | 'ws' | 'net';
+type ToolId = 'proxy' | 'request' | 'history' | 'favorites' | 'rules' | 'env' | 'encode' | 'hash' | 'timestamp' | 'json' | 'regex' | 'diff' | 'url' | 'jwt' | 'ws' | 'net';
 const toolTabs: { id: ToolId; label: string }[] = [
   { id: 'proxy', label: 'Proxy' },
   { id: 'request', label: 'Request' },
   { id: 'history', label: 'History' },
   { id: 'favorites', label: 'Favorites' },
   { id: 'rules', label: 'Rules' },
+  { id: 'env', label: 'Env Vars' },
   { id: 'url', label: 'URL Parse' },
   { id: 'encode', label: 'Encode/Decode' },
   { id: 'hash', label: 'Hash' },
@@ -70,6 +75,7 @@ export default function ProxyPinTab() {
   const [savedReqs, setSavedReqs] = useLocal<any[]>('mandala_proxy_saved', [] as any);
   const [favorites, setFavorites] = useLocal<any[]>('mandala_proxy_favs', [] as any);
   const [rules, setRules] = useLocal<any[]>('mandala_proxy_rules', [] as any);
+  const [envRows, setEnvRows] = useLocal<EnvRow[]>('mandala_proxy_env', [{ id: 'env1', key: 'baseUrl', value: 'https://httpbin.org' }] as any);
   const [filter, setFilter] = useState('');
 
   const [encIn, setEncIn] = useState(''); const [encOut, setEncOut] = useState('');
@@ -89,26 +95,29 @@ export default function ProxyPinTab() {
   const [netOut, setNetOut] = useState('');
   const [netBusy, setNetBusy] = useState(false);
   const diffRows = useMemo(() => simpleDiff(diffA, diffB), [diffA, diffB]);
+  const env = useMemo(() => envRowsToRecord(envRows || []), [envRows]);
+  const missingVars = useMemo(() => missingEnvVars(req, env), [req, env]);
   const filteredHistory = useMemo(() => history.filter(h => !filter || `${h.method} ${h.url} ${h.status}`.toLowerCase().includes(filter.toLowerCase())), [history, filter]);
 
   const sendRequest = async () => {
     setLoadingReq(true);
     const t0 = performance.now();
+    const resolved = applyEnvToRequest(req, env);
     try {
-      const headers = parseHeadersJson(req.headers);
-      const init: RequestInit = { method: req.method, headers };
-      if (!['GET','HEAD'].includes(req.method)) init.body = req.body;
-      const r = await fetch(req.url, init);
+      const headers = parseHeadersJson(resolved.headers);
+      const init: RequestInit = { method: resolved.method, headers };
+      if (!['GET','HEAD'].includes(resolved.method)) init.body = resolved.body;
+      const r = await fetch(resolved.url, init);
       const text = await r.text();
       const h: string[] = [];
       r.headers.forEach((v,k)=>h.push(`${k}: ${v}`));
       const next = { status: `${r.status} ${r.statusText}`, time: Math.round(performance.now()-t0), headers: h.join('\n') || '(tidak tersedia / dibatasi CORS)', body: text.slice(0, 200000) };
       setResp(next);
-      setHistory(prev => [{ id: String(Date.now())+Math.random(), ts: Date.now(), method:req.method, url:req.url, status: next.status, ms: next.time, headers: next.headers, body: next.body, reqHeaders:req.headers, reqBody:req.body }, ...(prev||[])].slice(0,100) as any);
+      setHistory(prev => [{ id: String(Date.now())+Math.random(), ts: Date.now(), method:resolved.method, url:resolved.url, status: next.status, ms: next.time, headers: next.headers, body: next.body, reqHeaders:resolved.headers, reqBody:resolved.body }, ...(prev||[])].slice(0,100) as any);
     } catch (e:any) {
       const err = { status: 'ERROR', time: Math.round(performance.now()-t0), headers: '', body: String(e?.message || e) };
       setResp(err);
-      setHistory(prev => [{ id: String(Date.now())+Math.random(), ts: Date.now(), method:req.method, url:req.url, status: err.status, ms: err.time, headers:'', body: err.body, reqHeaders:req.headers, reqBody:req.body }, ...(prev||[])].slice(0,100) as any);
+      setHistory(prev => [{ id: String(Date.now())+Math.random(), ts: Date.now(), method:resolved.method, url:resolved.url, status: err.status, ms: err.time, headers:'', body: err.body, reqHeaders:resolved.headers, reqBody:resolved.body }, ...(prev||[])].slice(0,100) as any);
     } finally { setLoadingReq(false); }
   };
 
@@ -213,6 +222,11 @@ export default function ProxyPinTab() {
               <input className="input" value={req.url} onChange={e=>setReq(r=>({...r, url:e.target.value}))} placeholder="https://..." />
               <button className="btn-primary" onClick={sendRequest} disabled={loadingReq} style={{ display:'inline-flex', alignItems:'center', gap: 6 }}><Play size={14}/> Send</button>
             </div>
+            {missingVars.length > 0 && (
+              <div style={{ fontSize: 11.5, color: 'var(--warn)', padding: '6px 10px', borderRadius: 8, border: '1px solid color-mix(in srgb, var(--warn) 35%, transparent)', background: 'color-mix(in srgb, var(--warn) 8%, transparent)' }}>
+                Variabel belum terdefinisi: {missingVars.map((v) => `{{${v}}}`).join(', ')} — atur di tab Env Vars.
+              </div>
+            )}
             <label style={{ display:'grid', gap: 6 }}><span style={{ fontSize:12, color:'var(--muted)', fontWeight:700 }}>Headers (JSON)</span><textarea className="input" style={{ minHeight: 90, fontFamily:'ui-monospace,monospace' }} value={req.headers} onChange={e=>setReq(r=>({...r, headers:e.target.value}))} /></label>
             <div style={{ display:'flex', gap: 8, flexWrap:'wrap' }}>
               <button className="btn-ghost" style={{ padding:'6px 10px', fontSize:11 }} onClick={()=>setReq(r=>({...r, headers:'{\n  "Accept": "application/json"\n}'}))}>Preset JSON</button>
@@ -228,8 +242,8 @@ export default function ProxyPinTab() {
                 <button className="btn-ghost" onClick={()=>copyText(resp.body)} style={{ padding:'8px 10px', display:'inline-flex', alignItems:'center', gap: 6 }}><Copy size={14}/> Copy Body</button>
                 <button className="btn-ghost" onClick={()=>{ try { setResp(r=>({...r, body: JSON.stringify(JSON.parse(r.body), null, 2)})); } catch { showAlert('Response body bukan JSON valid.', { title:'Format JSON' }); } }} style={{ padding:'8px 10px', display:'inline-flex', alignItems:'center', gap: 6 }}>Format JSON</button>
                 <button className="btn-ghost" onClick={()=>copyText(resp.headers)} style={{ padding:'8px 10px', display:'inline-flex', alignItems:'center', gap: 6 }}><Copy size={14}/> Copy Headers</button>
-                <button className="btn-ghost" onClick={()=>copyText(buildCurl(req))} style={{ padding:'8px 10px', display:'inline-flex', alignItems:'center', gap: 6 }}><Copy size={14}/> Copy cURL</button>
-                <button className="btn-ghost" onClick={()=>copyText(buildFetch(req))} style={{ padding:'8px 10px', display:'inline-flex', alignItems:'center', gap: 6 }}><Copy size={14}/> Copy Fetch</button>
+                <button className="btn-ghost" onClick={()=>copyText(buildCurl(applyEnvToRequest(req, env)))} style={{ padding:'8px 10px', display:'inline-flex', alignItems:'center', gap: 6 }}><Copy size={14}/> Copy cURL</button>
+                <button className="btn-ghost" onClick={()=>copyText(buildFetch(applyEnvToRequest(req, env)))} style={{ padding:'8px 10px', display:'inline-flex', alignItems:'center', gap: 6 }}><Copy size={14}/> Copy Fetch</button>
               <button className="btn-ghost" onClick={()=>{ const name = prompt('Nama request:') || `${req.method} ${req.url}`; setSavedReqs((p:any[])=>[{id:String(Date.now()),name,method:req.method,url:req.url,headers:req.headers,body:req.body},...(p||[])].slice(0,100)); }} style={{ padding:'8px 10px', display:'inline-flex', alignItems:'center', gap: 6 }}>Simpan Request</button>
               <button className="btn-ghost" onClick={()=>{ const t = prompt('Tempel perintah cURL:'); if(!t) return; const parsed = parseCurl(t); setReq(r=>({...r, method: parsed.method || r.method, url: parsed.url || r.url, headers: parsed.headers || r.headers, body: parsed.body || r.body })); }} style={{ padding:'8px 10px', display:'inline-flex', alignItems:'center', gap: 6 }}>Import cURL</button>
               </div>
@@ -316,6 +330,22 @@ export default function ProxyPinTab() {
               </div>
             ))}
             <InfoNote>Manager rule lokal untuk workflow ProxyPin (filter/rewrite/mock planning). Eksekusi intercept traffic nyata butuh engine proxy native Android terpisah.</InfoNote>
+          </div>
+        </SectionCard>
+      )}
+
+      {tool === 'env' && (
+        <SectionCard title="Environment Variables" icon={<Settings2 size={16} color="var(--accent)" />} right={<div style={{ display:'flex', gap:8, flexWrap:'wrap' }}><button className="btn-ghost" onClick={()=>setEnvRows((p:EnvRow[])=>[...(p||[]), { id:String(Date.now()), key:'', value:'' }])} style={{ padding:'7px 10px' }}>+ Tambah Variabel</button><button className="btn-ghost" onClick={()=>setEnvRows([{ id:'env1', key:'baseUrl', value:'https://httpbin.org' }])} style={{ padding:'7px 10px' }}>Reset</button></div>}>
+          <div style={{ display:'grid', gap: 10 }}>
+            <div style={{ fontSize: 12, color:'var(--muted)' }}>Gunakan placeholder <code style={{ color:'var(--accent)' }}>{'{{nama}}'}</code> di URL, headers, atau body request. Variabel akan disubstitusi otomatis saat request dikirim / Copy cURL / Copy Fetch.</div>
+            {(envRows || []).length === 0 ? <div style={{ color:'var(--muted)', fontSize:13, padding:12 }}>Belum ada variabel. Klik “+ Tambah Variabel”.</div> : (envRows || []).map((row) => (
+              <div key={row.id} style={{ display:'grid', gridTemplateColumns:'minmax(100px,1fr) minmax(140px,1.6fr) auto', gap: 8, alignItems:'center' }}>
+                <input className="input" value={row.key} placeholder="nama" onChange={(e)=>setEnvRows((p:EnvRow[])=>p.map(x=>x.id===row.id?{...x,key:e.target.value}:x))} />
+                <input className="input" value={row.value} placeholder="nilai" onChange={(e)=>setEnvRows((p:EnvRow[])=>p.map(x=>x.id===row.id?{...x,value:e.target.value}:x))} />
+                <button className="btn-ghost" style={{ padding:'8px 10px', color:'var(--bad)' }} onClick={()=>setEnvRows((p:EnvRow[])=>p.filter(x=>x.id!==row.id))}><Trash2 size={14}/></button>
+              </div>
+            ))}
+            <InfoNote>Variabel disimpan lokal di perangkat. Cocok untuk base URL, API key, atau token yang sering dipakai ulang.</InfoNote>
           </div>
         </SectionCard>
       )}

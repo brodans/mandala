@@ -285,3 +285,54 @@ export function proxyEnvExports(host: string, port: number, type: string): strin
     `export ALL_PROXY=${url}`,
   ].join('\n');
 }
+
+export type EnvVars = Record<string, string>;
+
+export interface EnvRow {
+  id: string;
+  key: string;
+  value: string;
+}
+
+/** Replace `{{name}}` placeholders in a string using the provided variables. */
+export function applyEnv(text: string, env: EnvVars): string {
+  if (!text) return '';
+  return text.replace(/\{\{\s*([\w.-]+)\s*\}\}/g, (match, key) => {
+    return Object.prototype.hasOwnProperty.call(env, key) ? env[key] : match;
+  });
+}
+
+/** Substitute environment variables across URL, headers and body of a request draft. */
+export function applyEnvToRequest(req: ProxyRequestDraft, env: EnvVars): ProxyRequestDraft {
+  return {
+    method: req.method,
+    url: applyEnv(req.url, env),
+    headers: applyEnv(req.headers, env),
+    body: applyEnv(req.body, env),
+  };
+}
+
+/** Names of placeholders referenced in a draft that are not defined in env. */
+export function missingEnvVars(req: ProxyRequestDraft, env: EnvVars): string[] {
+  const missing = new Set<string>();
+  const scan = (text: string) => {
+    const re = /\{\{\s*([\w.-]+)\s*\}\}/g;
+    let m: RegExpExecArray | null;
+    while ((m = re.exec(text || '')) !== null) {
+      if (!Object.prototype.hasOwnProperty.call(env, m[1])) missing.add(m[1]);
+    }
+  };
+  scan(req.url);
+  scan(req.headers);
+  scan(req.body);
+  return Array.from(missing);
+}
+
+export function envRowsToRecord(rows: EnvRow[]): EnvVars {
+  const out: EnvVars = {};
+  for (const r of rows || []) {
+    const key = (r.key || '').trim();
+    if (key) out[key] = r.value ?? '';
+  }
+  return out;
+}
