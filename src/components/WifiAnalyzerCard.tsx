@@ -8,6 +8,7 @@ import * as bridge from '../lib/bridge';
 import { dbmLevel } from '../lib/format';
 import WifiChannelChart from './WifiChannelChart';
 import { showAlert } from '../lib/uiDialog';
+import { lookupVendor } from '../lib/oui';
 
 type ViewId = 'ap' | 'graph' | 'rating' | 'time';
 type SortKey = 'signal' | 'ssid' | 'channel' | 'security';
@@ -73,18 +74,7 @@ function channelFor(freq: number) {
   return 0;
 }
 function vendorFromBssid(bssid: string) {
-  // small built-in OUI hints (common vendors) for useful display without external DB
-  const oui = (bssid || '').toUpperCase().replace(/[^A-F0-9]/g, '').slice(0, 6);
-  const map: Record<string, string> = {
-    '001A2B':'Cisco','000C29':'VMware','3C5AB4':'Google','F4F5E8':'Google','001422':'Dell','B827EB':'Raspberry Pi',
-    'D850E6':'ASUSTeK','F0ADF7':'Huawei','FC48EF':'Huawei','2C957F':'zte','A4E597':'Huawei','60E327':'TP-Link',
-    '50C7BF':'TP-Link','30B5C2':'TP-Link','C025E9':'TP-Link','1C3BF3':'TP-Link','54AF97':'TP-Link','B0BE76':'TP-Link',
-    'C83A35':'Tenda','D8FEF3':'Xiaomi','64CC2E':'Xiaomi','3CCD57':'Xiaomi','286C07':'Xiaomi','F8A45F':'Xiaomi',
-    'E0B9A5':'Ubiquiti','24A43C':'Ubiquiti','7483C2':'Ubiquiti','00259C':'Cisco-Linksys','001D7E':'Cisco-Linksys',
-    'F81EDF':'Apple','A45E60':'Apple','D0C5F3':'Apple','88E9FE':'Apple','7C9A54':'Apple',
-    '001122':'Sample','001B63':'Apple','0C2C54':'Huawei'
-  };
-  return map[oui] || '';
+  return lookupVendor(bssid);
 }
 
 type WifiRow = WifiNetwork & { _band: ReturnType<typeof freqBand>; _score: number; _sec: ReturnType<typeof securityAudit>; _dist: string; _vendor: string; _ch: number };
