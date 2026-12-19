@@ -15,6 +15,19 @@ type ServerInfo = {
   wsUrl?: string;
   ws_url?: string;
   https_required?: boolean;
+  token?: string;
+};
+
+type TransferItem = {
+  id: string;
+  name: string;
+  size: number;
+  checksum?: string;
+  mime?: string;
+  createdAt?: number;
+  encrypted?: boolean;
+  stored?: boolean;
+  status?: string;
 };
 
 const STORAGE_KEY = 'mandala.mandala-pair.serverUrl';
@@ -46,6 +59,9 @@ export default function MandalaPairTab() {
   const [nativeRunning, setNativeRunning] = useState(false);
   const [nativeClients, setNativeClients] = useState(0);
   const [nativePort, setNativePort] = useState(0);
+  const [pairToken, setPairToken] = useState('');
+  const [inbox, setInbox] = useState<TransferItem[]>([]);
+  const [uploadPct, setUploadPct] = useState<number | null>(null);
   const [sending, setSending] = useState(false);
   const uploadAbortRef = useRef<AbortController | null>(null);
   const [files, setFiles] = useState<File[]>([]);
@@ -77,9 +93,10 @@ export default function MandalaPairTab() {
       try {
         const res = await fetch(`${target}/info`, { signal: ctrl.signal, cache: 'no-store' });
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        const raw = (await res.json()) as ServerInfo & { primary_url?: string; ws_url?: string };
-        const data: ServerInfo = { ...raw, primaryUrl: raw.primaryUrl || raw.primary_url || target, urls: raw.urls || [target], wsUrl: raw.wsUrl || raw.ws_url };
+        const raw = (await res.json()) as ServerInfo & { primary_url?: string; ws_url?: string; token?: string };
+        const data: ServerInfo = { ...raw, primaryUrl: raw.primaryUrl || raw.primary_url || target, urls: raw.urls || [target], wsUrl: raw.wsUrl || raw.ws_url, token: raw.token || '' };
         setInfo(data);
+        if (data.token) setPairToken(data.token);
         setStatus('online');
         setLastChecked(Date.now());
         // pick best URL: prefer selected if still valid, else primary, else first LAN
@@ -111,7 +128,8 @@ export default function MandalaPairTab() {
     try {
       const result = await invoke<ServerInfo>('mandala_pair_start', { port: 0 });
       setNativeRunning(true);
-      const nativeResult = result as ServerInfo & { primary_url?: string };
+      const nativeResult = result as ServerInfo & { primary_url?: string; token?: string };
+      if (nativeResult?.token) setPairToken(nativeResult.token);
       if (nativeResult?.primary_url || nativeResult?.primaryUrl) {
         const url = nativeResult.primary_url || nativeResult.primaryUrl;
         setServerUrl(url); setInputUrl(url); setSelectedUrl(url); checkServer(url);
@@ -162,29 +180,72 @@ export default function MandalaPairTab() {
     setFiles((current) => [...current, ...next].slice(0, 50));
   };
   const totalBytes = files.reduce((sum, file) => sum + file.size, 0);
+  const loadInbox = useCallback(async () => {
+    if (!effectiveShareUrl) return;
+    try {
+      const r = await fetch(`${effectiveShareUrl}/transfers?token=${encodeURIComponent(pairToken)}`, { cache: 'no-store' });
+      const j = await r.json() as { ok?: boolean; items?: TransferItem[] };
+      if (j.ok && Array.isArray(j.items)) setInbox(j.items);
+    } catch { /* ignore */ }
+  }, [effectiveShareUrl, pairToken]);
+
+  useEffect(() => { if (status === 'online' && pairToken) void loadInbox(); }, [status, pairToken, loadInbox]);
+
+  const sha256Hex = async (buf: ArrayBuffer) => {
+    const hash = await crypto.subtle.digest('SHA-256', buf);
+    return Array.from(new Uint8Array(hash)).map((b) => b.toString(16).padStart(2, '0')).join('');
+  };
+
   const sendFiles = async () => {
     if (!files.length) return;
     if (status !== 'online') { showToast('Hubungkan ke server Pair terlebih dahulu.', 'error'); return; }
-    const uploadUrl = `${effectiveShareUrl}/upload`;
-    setSending(true);
+    if (!pairToken) { showToast('Token pair belum tersedia. Cek server terlebih dahulu.', 'error'); return; }
+    setSending(true); setUploadPct(0);
     const controller = new AbortController();
     uploadAbortRef.current = controller;
     try {
-      const form = new FormData();
-      files.forEach((file) => form.append('files', file, file.name));
-      const response = await fetch(uploadUrl, { method: 'POST', body: form, signal: controller.signal });
-      if (!response.ok) throw new Error(`HTTP ${response.status}`);
-      const result = await response.json() as { ok?: boolean; stored?: boolean; message?: string };
-      if (!result.ok) throw new Error(result.message || 'Server menolak upload');
-      if (!result.stored) {
-        showToast('Upload diterima server, tetapi file belum disimpan/dikirim ke perangkat penerima.', 'info');
-        return;
+      for (const file of files) {
+        const raw = await file.arrayBuffer();
+        const checksum = await sha256Hex(raw);
+        const createRes = await fetch(`${effectiveShareUrl}/upload/session?token=${encodeURIComponent(pairToken)}`, {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ name: file.name, size: raw.byteLength, checksum, mime: file.type || 'application/octet-stream', encrypted: false }),
+          signal: controller.signal,
+        });
+        const createJson = await createRes.json() as any;
+        if (!createJson.ok) throw new Error(createJson.error || 'Gagal membuat sesi upload');
+        const uploadId = createJson.session.uploadId as string;
+        let offset = 0;
+        const chunkSize = 512 * 1024;
+        while (offset < raw.byteLength) {
+          const end = Math.min(raw.byteLength, offset + chunkSize);
+          const chunk = raw.slice(offset, end);
+          let ok = false; let lastErr = '';
+          for (let attempt = 0; attempt < 3 && !ok; attempt++) {
+            try {
+              const r = await fetch(`${effectiveShareUrl}/upload/session/${encodeURIComponent(uploadId)}?token=${encodeURIComponent(pairToken)}&offset=${offset}`, { method: 'PUT', body: chunk, signal: controller.signal });
+              const j = await r.json() as any;
+              if (!j.ok) throw new Error(j.error || `HTTP ${r.status}`);
+              offset = Number(j.received || end);
+              ok = true;
+              setUploadPct(Math.floor((offset / raw.byteLength) * 100));
+            } catch (e: any) { lastErr = e?.message || String(e); if (controller.signal.aborted) throw e; await new Promise((res) => setTimeout(res, 400 * (attempt + 1))); }
+          }
+          if (!ok) throw new Error(`Resume gagal: ${lastErr}`);
+        }
+        const fin = await fetch(`${effectiveShareUrl}/upload/session/${encodeURIComponent(uploadId)}/finish?token=${encodeURIComponent(pairToken)}`, {
+          method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ checksum, from: 'mandala-app' }), signal: controller.signal,
+        });
+        const finJson = await fin.json() as any;
+        if (!finJson.ok) throw new Error(finJson.error || 'Gagal finalize upload');
       }
-      showToast(`${files.length} file berhasil dikirim.`, 'success');
+      showToast(`${files.length} file berhasil dikirim ke inbox.`, 'success');
       setFiles([]);
+      await loadInbox();
     } catch (error) {
-      showToast(`Gagal mengirim file: ${error instanceof Error ? error.message : String(error)}`, 'error');
-    } finally { uploadAbortRef.current = null; setSending(false); }
+      if ((error as any)?.name === 'AbortError') showToast('Upload dibatalkan.', 'warn');
+      else showToast(`Gagal mengirim file: ${error instanceof Error ? error.message : String(error)}`, 'error');
+    } finally { uploadAbortRef.current = null; setSending(false); setUploadPct(null); }
   };
   const cancelUpload = () => { uploadAbortRef.current?.abort(); };
   const formatBytes = (bytes: number) => {
@@ -234,7 +295,7 @@ export default function MandalaPairTab() {
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 180px), 1fr))', gap: 10, marginTop: 14 }}>
           <Metric label="Status" value={statusLabel} sub={lastChecked ? `Dicek ${new Date(lastChecked).toLocaleTimeString()}` : 'Belum dicek'} tone={statusTone} />
           <Metric label="Native Rust" value={nativeRunning ? 'Aktif' : 'Tidak aktif'} sub={nativeRunning ? `${nativeClients} perangkat • port ${nativePort || '-'}` : 'Server native belum aktif'} tone={nativeRunning ? 'var(--good)' : 'var(--muted)'} />
-          <Metric label="Server URL" value={<span style={{ fontSize: 13, wordBreak: 'break-all' }}>{serverUrl}</span>} sub={info?.name || 'Mandala Pair'} />
+          <Metric label="Server URL" value={<span style={{ fontSize: 13, wordBreak: 'break-all' }}>{serverUrl}</span>} sub={pairToken ? `Token: ${pairToken}` : (info?.name || 'Mandala Pair')} />
         </div>
 
         {status === 'offline' && (
@@ -281,7 +342,7 @@ export default function MandalaPairTab() {
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: 12, color: 'var(--muted)' }}>
             <span>{files.length} file • {formatBytes(totalBytes)}</span>
             <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-              <button className="btn-primary" disabled={sending || status !== 'online'} onClick={sendFiles} style={{ padding: '7px 10px' }}>{sending ? 'Mengirim...' : 'Kirim file'}</button>
+              <button className="btn-primary" disabled={sending || status !== 'online'} onClick={sendFiles} style={{ padding: '7px 10px' }}>{sending ? `Mengirim...${uploadPct != null ? ` ${uploadPct}%` : ''}` : 'Kirim file'}</button>
               {sending && <button className="btn-ghost" onClick={cancelUpload} style={{ padding: '7px 10px' }}>Batalkan</button>}
               <button className="btn-ghost" onClick={() => setFiles([])} style={{ padding: '5px 8px', display: 'inline-flex', gap: 5, alignItems: 'center' }}><X size={13} /> Bersihkan</button>
             </div>
@@ -372,6 +433,34 @@ export default function MandalaPairTab() {
           </div>
         </SectionCard>
       </div>
+
+      <SectionCard title="Token Pair & Inbox Transfer" icon={<ShieldCheck size={16} color="var(--accent)" />} right={<button className="btn-ghost" onClick={() => void loadInbox()} style={{ padding: '7px 10px' }}>Refresh Inbox</button>}>
+        <div style={{ display: 'grid', gap: 12 }}>
+          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+            <Metric label="Token Pair" value={<span style={{ fontFamily: 'var(--mono, monospace)' }}>{pairToken || '-'}</span>} sub="Dibutuhkan untuk upload/download/inbox" />
+            <Metric label="File Inbox" value={String(inbox.length)} sub={uploadPct != null ? `Upload ${uploadPct}%` : 'Riwayat transfer tersimpan'} />
+          </div>
+          {pairToken && <div style={{ fontSize: 12, color: 'var(--muted)' }}>Link dengan token: <span style={{ wordBreak: 'break-all' }}>{effectiveShareUrl}/?token={pairToken}</span></div>}
+          <div style={{ display: 'grid', gap: 8 }}>
+            {inbox.length === 0 ? (
+              <div className="card-soft" style={{ padding: 14, fontSize: 13, color: 'var(--muted)' }}>Belum ada file di inbox.</div>
+            ) : inbox.map((it) => (
+              <div key={it.id} className="card-soft" style={{ padding: 12, display: 'flex', gap: 10, justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap' }}>
+                <div style={{ minWidth: 0 }}>
+                  <div style={{ fontSize: 13, fontWeight: 700, wordBreak: 'break-word' }}>{it.name}</div>
+                  <div style={{ fontSize: 11, color: 'var(--muted)', marginTop: 4, lineHeight: 1.5 }}>
+                    {Math.round((it.size || 0) / 1024)} KB • {it.encrypted ? 'E2EE' : 'plain'} • {it.checksum ? `checksum ${it.checksum.slice(0, 12)}…` : 'tanpa checksum'} • {it.createdAt ? new Date(it.createdAt).toLocaleString() : '-'}
+                  </div>
+                </div>
+                <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                  <a className="btn-ghost" href={`${effectiveShareUrl}/download/${encodeURIComponent(it.id)}?token=${encodeURIComponent(pairToken)}`} style={{ padding: '7px 10px', textDecoration: 'none' }}>Download</a>
+                  <button className="btn-ghost" onClick={async () => { await fetch(`${effectiveShareUrl}/transfers/${encodeURIComponent(it.id)}?token=${encodeURIComponent(pairToken)}`, { method: 'DELETE' }); await loadInbox(); }} style={{ padding: '7px 10px' }}>Hapus</button>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      </SectionCard>
 
     </div>
   );
