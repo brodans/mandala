@@ -361,6 +361,7 @@ export default function WifiAnalyzerCard() {
           <button className="btn-ghost" onClick={exportCsv} style={{ padding:'7px 10px', display:'inline-flex', gap:6, alignItems:'center' }}><Download size={14}/> CSV</button>
           <button className="btn-ghost" onClick={exportJson} style={{ padding:'7px 10px', display:'inline-flex', gap:6, alignItems:'center' }}><Download size={14}/> JSON</button>
           <button className="btn-ghost" onClick={copySelected} style={{ padding:'7px 10px', display:'inline-flex', gap:6, alignItems:'center' }}><Copy size={14}/> Copy Detail</button>
+          <button className="btn-ghost" onClick={async ()=>{ const text = filtered.map(n=>`${n.ssid||'(hidden)'}\t${n.bssid}\t${n.rssi}dBm\tCH${n._ch}\t${bandLabel(n.frequency)}\t${n.security}`).join('\n'); try{ await navigator.clipboard?.writeText(text); }catch{} await shareText(text); }} style={{ padding:'7px 10px', display:'inline-flex', gap:6, alignItems:'center' }}><Copy size={14}/> Copy Semua</button>
         </div>
 
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0,1fr))', gap: 10 }}>
