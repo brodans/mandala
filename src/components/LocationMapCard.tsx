@@ -294,6 +294,11 @@ export default function LocationMapCard() {
   const mapStyleModeRef = useRef<'vector' | 'raster'>('vector');
   useEffect(() => { mapStyleModeRef.current = mapStyleMode; try { localStorage.setItem('mandala_map_style', mapStyleMode); } catch {} }, [mapStyleMode]);
 
+  const runningRef = useRef(false);
+  const modeRef = useRef<'mock' | 'gps'>('mock');
+  useEffect(() => { runningRef.current = running; }, [running]);
+  useEffect(() => { modeRef.current = mode; }, [mode]);
+
   const routePointsRef = useRef<Pt[]>([]);
   const accuracyRefValue = useRef<number>(12);
   useEffect(() => { routePointsRef.current = routePoints; }, [routePoints]);
@@ -349,6 +354,7 @@ export default function LocationMapCard() {
       .addTo(map);
 
     map.on('click', (e) => {
+      if (runningRef.current || modeRef.current !== 'mock') return;
       const { lat, lng } = e.lngLat;
       setWaypoints(prev => [...prev, { id: uid(), lat, lng, label: `WP${prev.length + 1}` }]);
     });
@@ -385,26 +391,29 @@ export default function LocationMapCard() {
     if (!map) return;
     waypointMarkersRef.current.forEach(m => m.remove());
     waypointMarkersRef.current = [];
+    const canEdit = !running && mode === 'mock';
     waypoints.forEach((wp, idx) => {
       const isStart = idx === 0;
       const isEnd = idx === waypoints.length - 1 && waypoints.length > 1;
       const color = isStart ? '#22c55e' : isEnd ? '#ef4444' : '#f59e0b';
       const label = isStart ? 'A' : isEnd ? 'B' : String(idx);
       const el = makePinEl(color, label);
-      const marker = new maplibregl.Marker({ element: el, anchor: 'bottom', draggable: true })
+      const marker = new maplibregl.Marker({ element: el, anchor: 'bottom', draggable: canEdit })
         .setLngLat([wp.lng, wp.lat])
         .addTo(map);
       marker.on('dragend', () => {
+        if (runningRef.current || modeRef.current !== 'mock') return;
         const ll = marker.getLngLat();
         setWaypoints(prev => prev.map(p => p.id === wp.id ? { ...p, lat: ll.lat, lng: ll.lng } : p));
       });
       el.addEventListener('contextmenu', (ev) => {
         ev.preventDefault();
+        if (runningRef.current || modeRef.current !== 'mock') return;
         setWaypoints(prev => prev.length <= 2 ? prev : prev.filter(p => p.id !== wp.id));
       });
       waypointMarkersRef.current.push(marker);
     });
-  }, [waypoints]);
+  }, [waypoints, running, mode]);
 
   // Fetch OSRM route whenever waypoints change
   useEffect(() => {
@@ -1176,7 +1185,7 @@ export default function LocationMapCard() {
           </div>
         )}
         <div style={{ position: 'absolute', left: 10, bottom: 10, background: 'rgba(0,0,0,0.55)', color: 'white', padding: '5px 8px', borderRadius: 8, fontSize: 10.5, backdropFilter: 'blur(4px)' }}>
-          Klik peta untuk tambah waypoint • Drag pin untuk pindah • Klik kanan pin untuk hapus
+          {running || mode !== 'mock' ? 'Mode edit waypoint dikunci saat simulasi/GPS aktif.' : 'Klik peta untuk tambah waypoint • Drag pin untuk pindah • Klik kanan pin untuk hapus'}
         </div>
       </div>
 
