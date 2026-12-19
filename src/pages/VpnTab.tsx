@@ -234,10 +234,22 @@ export default function VpnTab() {
 
           {selected ? (
             <div className="card-soft" style={{ padding: 12, display:'grid', gap: 8 }}>
-              <div style={{ fontWeight: 800, color: 'var(--text)' }}>{selected.name}</div>
+              <div style={{ display:'flex', alignItems:'center', justifyContent:'space-between', gap: 8, flexWrap:'wrap' }}>
+                <div style={{ fontWeight: 800, color: 'var(--text)' }}>{selected.name}</div>
+                <button className="btn-ghost" style={{ padding:'6px 10px', fontSize:11 }} onClick={() => {
+                  const copy: VpnProfile = { ...selected, id: uid(), name: selected.name + ' (Copy)', createdAt: Date.now() };
+                  setProfiles(prev => [copy, ...prev]);
+                  setSelectedId(copy.id);
+                  pushLog(`Profil diduplikasi: ${copy.name}`);
+                }}>Duplikat</button>
+              </div>
               <div style={{ fontSize: 12, color: 'var(--muted)' }}>Server: <span style={{ color:'var(--text)', fontFamily:'ui-monospace,monospace' }}>{selected.server}:{selected.port}</span> • Proto: <b style={{ color:'var(--text)' }}>{selected.proto.toUpperCase()}</b></div>
               {selected.username && <div style={{ fontSize: 12, color: 'var(--muted)' }}>Username: <span style={{ color:'var(--text)' }}>{selected.username}</span></div>}
               {selected.config && <div style={{ fontSize: 11, color: 'var(--muted2)' }}>Config .ovpn tersimpan ({selected.config.length} chars)</div>}
+              <div style={{ display:'flex', gap: 8, flexWrap:'wrap', marginTop: 4 }}>
+                <button className="btn-ghost" style={{ padding:'6px 10px', fontSize:11 }} onClick={async () => { try { await navigator.clipboard.writeText(`${selected.server}:${selected.port}/${selected.proto}`); pushLog('Info server disalin.'); } catch {} }}>Copy Server</button>
+                {selected.config && <button className="btn-ghost" style={{ padding:'6px 10px', fontSize:11 }} onClick={async () => { try { await navigator.clipboard.writeText(selected.config || ''); pushLog('Config disalin.'); } catch {} }}>Copy Config</button>}
+              </div>
             </div>
           ) : <EmptyState text="Belum ada profil VPN. Import file .ovpn atau tambah profil manual." icon={<ShieldCheck size={18} />} />}
         </div>
