@@ -38,9 +38,6 @@
 - Analisis kongesti & **overlap/interferensi channel 2.4 GHz**, rekomendasi channel terbaik per band.
 - Riwayat **snapshot scan** (maksimal 30, tersimpan lokal) dan ekspor CSV/JSON.
 - Database OUI vendor lokal (207 entri) untuk identifikasi perangkat.
-- **Audit Postur Keamanan Wi-Fi (native/defensif)**: menilai konfigurasi AP sekitar dari hasil scan (Open/WEP/WPA/WPA2/WPA3, WPS, 802.1X, SSID tersembunyi), memberi skor/grade, rekomendasi perbaikan, dan mendeteksi indikasi **SSID ganda / evil twin** (SSID sama dengan BSSID/keamanan berbeda). Terinspirasi dari enumerasi target Fluxion, tetapi bersifat pasif (tanpa deauth, tanpa AP palsu, tanpa injeksi paket).
-- **Analisis & Verifikasi Handshake WPA/WPA2 Offline**: impor file capture `.cap/.pcap/.pcapng` (802.11/radiotap), deteksi EAPOL 4-way (M1–M4) dan PMKID, lalu verifikasi kata sandi kandidat secara lokal (PBKDF2-HMAC-SHA1 + MIC/PMKID via WebCrypto) — cocok untuk audit kata sandi jaringan milik sendiri. Terinspirasi alur verifikasi `wifi.py`/Fluxion Handshake Snooper, namun tidak menjalankan monitor mode, deauth, capture, atau cracking online.
-- **Diagnostik & Pemulihan Wi-Fi (native Android)**: snapshot status adapter/link (SSID/BSSID/RSSI/IP/gateway/DNS/captive portal/validasi internet), aksi aman toggle Wi-Fi (panel sistem di Android 10+), sambung ulang, dan pintasan panel/pengaturan Wi-Fi. Adaptasi native dari alur recovery `wifi.py` dengan batasan API Android yang aman.
 
 ### Force Network (`Force`)
 - Panduan & pintasan membuka **Radio Info / Phone Info** untuk lock jaringan (LTE Only / NR Only) dengan rantai intent multi-vendor.
