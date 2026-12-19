@@ -731,13 +731,21 @@ export default function LocationMapCard() {
     window.open(url, '_blank', 'noopener,noreferrer');
   };
 
-  const openRouteInGoogleMaps = () => {
-    if (waypoints.length < 2) { openInGoogleMaps(); return; }
+  const buildRouteGoogleMapsUrl = () => {
+    if (waypoints.length < 2) return `https://www.google.com/maps/search/?api=1&query=${pos.lat.toFixed(6)},${pos.lng.toFixed(6)}`;
     const origin = `${waypoints[0].lat.toFixed(6)},${waypoints[0].lng.toFixed(6)}`;
     const dest = `${waypoints[waypoints.length - 1].lat.toFixed(6)},${waypoints[waypoints.length - 1].lng.toFixed(6)}`;
     const middle = waypoints.slice(1, -1).slice(0, 8).map(w => `${w.lat.toFixed(6)},${w.lng.toFixed(6)}`).join('|');
-    const url = `https://www.google.com/maps/dir/?api=1&origin=${encodeURIComponent(origin)}&destination=${encodeURIComponent(dest)}${middle ? `&waypoints=${encodeURIComponent(middle)}` : ''}&travelmode=driving`;
-    window.open(url, '_blank', 'noopener,noreferrer');
+    return `https://www.google.com/maps/dir/?api=1&origin=${encodeURIComponent(origin)}&destination=${encodeURIComponent(dest)}${middle ? `&waypoints=${encodeURIComponent(middle)}` : ''}&travelmode=driving`;
+  };
+
+  const openRouteInGoogleMaps = () => {
+    window.open(buildRouteGoogleMapsUrl(), '_blank', 'noopener,noreferrer');
+  };
+
+  const copyRouteLink = async () => {
+    const url = buildRouteGoogleMapsUrl();
+    try { await navigator.clipboard.writeText(url); setNotice('Link rute Google Maps disalin.'); window.setTimeout(() => setNotice(null), 2200); } catch { showAlert(url, { title: 'Link Rute' }); }
   };
 
   const setAsMockPointNow = () => {
@@ -1034,6 +1042,7 @@ export default function LocationMapCard() {
         <button className="btn-ghost" onClick={clearTrail} style={{ padding: '8px 10px' }}>Bersihkan Trail</button>
         <button className="btn-ghost" onClick={openInGoogleMaps} style={{ padding: '8px 10px' }}>Buka di Google Maps</button>
         <button className="btn-ghost" onClick={openRouteInGoogleMaps} style={{ padding: '8px 10px' }}>Buka Rute di GMaps</button>
+        <button className="btn-ghost" onClick={copyRouteLink} style={{ padding: '8px 10px' }}>Salin Link Rute</button>
         <button className="btn-ghost" onClick={() => setMapStyleMode(m => m === 'vector' ? 'raster' : 'vector')} style={{ padding: '8px 10px', color: 'var(--accent)' }}>
           Peta: {mapStyleMode === 'vector' ? 'Bersih (Vector)' : 'OSM Raster'}
         </button>
