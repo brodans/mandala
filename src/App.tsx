@@ -23,9 +23,10 @@ import VpnTab from './pages/VpnTab';
 import LocationTab from './pages/LocationTab';
 import CameraTab from './pages/CameraTab';
 import ProxyPinTab from './pages/ProxyPinTab';
+import MandalaPairTab from './pages/MandalaPairTab';
 import LogsTab from './pages/LogsTab';
 
-const INDEX_TO_TAB: TabId[] = ['signal', 'force', 'call', 'redial', 'speed', 'firewall', 'device', 'tools', 'logs', 'vpn', 'location', 'camera', 'proxy'];
+const INDEX_TO_TAB: TabId[] = ['signal', 'force', 'call', 'redial', 'speed', 'firewall', 'device', 'tools', 'logs', 'vpn', 'location', 'camera', 'proxy', 'mandalapair'];
 
 export default function App() {
   const [showSplash, setShowSplash] = useState(true);
@@ -100,6 +101,7 @@ export default function App() {
           {tab === 'firewall' && <FirewallTab onInfoClick={() => openDetail(2)} />}
           {tab === 'device' && <DeviceTab />}
           {tab === 'tools' && <ToolsTab />}
+          {tab === 'mandalapair' && <MandalaPairTab />}
           {tab === 'logs' && <LogsTab />}
         </div>
       </main>

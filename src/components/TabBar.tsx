@@ -1,6 +1,6 @@
 import type { TabId } from '../types';
 import { cn } from '../lib/format';
-import { Camera, Cpu, Gauge, Globe2, MapPin, Phone, RefreshCw, ScrollText, Shield, Signal, Wrench, Zap, ShieldCheck } from 'lucide-react';
+import { Camera, Cpu, Gauge, Globe2, MapPin, Phone, RefreshCw, ScrollText, Send, Shield, Signal, Wrench, Zap, ShieldCheck } from 'lucide-react';
 
 interface Props {
   active: TabId;
@@ -17,6 +17,7 @@ const tabs: { id: TabId; label: string; icon: React.ReactNode }[] = [
   { id: 'firewall', label: 'Firewall', icon: <Shield size={19} /> },
   { id: 'device', label: 'Device', icon: <Cpu size={19} /> },
   { id: 'tools', label: 'Tools', icon: <Wrench size={19} /> },
+  { id: 'mandalapair', label: 'Mandala Pair', icon: <Send size={19} /> },
   { id: 'location', label: 'Lokasi', icon: <MapPin size={19} /> },
   { id: 'camera', label: 'Kamera', icon: <Camera size={19} /> },
   { id: 'proxy', label: 'ProxyPin', icon: <Globe2 size={19} /> },
