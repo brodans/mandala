@@ -56,13 +56,13 @@ fn parse_vpn_config(name: String, config: String) -> ParsedVpnConfig {
                     if server.is_empty() {
                         server = host.clone();
                         if let Some(pp) = p { port = pp; }
-                        if let Some(pp) = pr {
-                            if pp == "tcp" || pp == "udp" { proto = pp; }
+                        if let Some(pp) = pr.as_ref() {
+                            if pp == "tcp" || pp == "udp" { proto = pp.clone(); }
                         }
                     }
                     let mut entry = host;
                     if let Some(pp) = p { entry.push_str(&format!(":{pp}")); }
-                    if let Some(pp) = pr { entry.push_str(&format!("/{pp}")); }
+                    if let Some(pp) = pr.as_ref() { entry.push_str(&format!("/{pp}")); }
                     remotes.push(entry);
                 }
             }
