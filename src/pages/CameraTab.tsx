@@ -191,80 +191,105 @@ export default function CameraTab() {
     rows.push(...addrLines);
     if (cfg.showCoords && coordStr) rows.push(coordStr);
 
-    const contentH = Math.round(titleSize * 1.25) + (rows.length - 1) * lineH + pad * 1.6;
-    const wmH = Math.max(Math.round(logoSize + pad * 1.6), contentH + pad);
-    const y0 = h - wmH;
-
-    // gradient bg
-    const g = ctx.createLinearGradient(0, y0, 0, h);
-    g.addColorStop(0, 'rgba(2,6,18,0.20)');
-    g.addColorStop(0.55, 'rgba(2,6,18,0.72)');
-    g.addColorStop(1, 'rgba(2,6,18,0.88)');
-    ctx.fillStyle = g;
-    ctx.fillRect(0, y0, w, wmH);
-
-    // side bar
-    ctx.fillStyle = cfg.color || '#facc15';
-    ctx.fillRect(0, y0, bar, wmH);
-
-    // logo
-    const logoSrc = cfg.logoDataUrl || '/mandala.png';
-    try {
-      const img = await loadImage(logoSrc);
-      const ly = y0 + Math.round((wmH - logoSize) / 2);
-      ctx.save();
-      ctx.beginPath();
-      const r = Math.round(logoSize * 0.18);
-      const lx = bar + Math.round(pad * 0.5);
-      ctx.moveTo(lx + r, ly);
-      ctx.arcTo(lx + logoSize, ly, lx + logoSize, ly + logoSize, r);
-      ctx.arcTo(lx + logoSize, ly + logoSize, lx, ly + logoSize, r);
-      ctx.arcTo(lx, ly + logoSize, lx, ly, r);
-      ctx.arcTo(lx, ly, lx + logoSize, ly, r);
-      ctx.closePath();
-      ctx.clip();
-      ctx.drawImage(img, lx, ly, logoSize, logoSize);
-      ctx.restore();
-    } catch {
-      // ignore logo failure
-    }
-
-    // text
-    let ty = y0 + pad + titleSize;
-    ctx.textBaseline = 'alphabetic';
-    ctx.shadowColor = 'rgba(0,0,0,0.65)';
-    ctx.shadowBlur = 4;
-    ctx.shadowOffsetY = 1;
-    ctx.fillStyle = cfg.color || '#facc15';
-    ctx.font = `bold ${titleSize}px system-ui, sans-serif`;
-    ctx.fillText(cfg.title || 'MANDALA MAPS', textX, ty);
-
-    ctx.fillStyle = '#ffffff';
-    ctx.font = `${bodySize}px system-ui, sans-serif`;
-    for (let i = 1; i < rows.length; i++) {
-      ty += lineH;
-      ctx.fillText(rows[i], textX, ty);
-    }
-
-    // small coords badge (default style extra)
-    if (cfg.type === 'default' && cfg.showCoords && coordStr) {
-      ctx.shadowBlur = 0;
-      ctx.shadowOffsetY = 0;
-      const badge = `📍 ${coordStr}`;
-      ctx.font = `bold ${Math.max(11, Math.round(bodySize * 0.9))}px ui-monospace, monospace`;
-      const bw = ctx.measureText(badge).width + 18;
-      const bh = Math.round(bodySize * 1.7);
-      const bx = w - bw - pad;
-      const by = y0 + pad;
+    if (cfg.type === 'simple') {
+      const simplePad = Math.max(10, Math.round(w * 0.014));
+      const simpleLines = [cfg.title || 'MANDALA MAPS', ...(cfg.showDate ? [dateStr] : []), ...(cfg.showCoords && coordStr ? [coordStr] : []), ...(addr ? [addr] : [])];
+      ctx.font = `bold ${Math.max(14, Math.round(w*0.03)*cfg.fontTitle)}px system-ui, sans-serif`;
+      const titleH = Math.max(14, Math.round(w*0.03)*cfg.fontTitle);
+      ctx.font = `${Math.max(11, Math.round(w*0.02)*cfg.fontBody)}px system-ui, sans-serif`;
+      const bodyH = Math.max(11, Math.round(w*0.02)*cfg.fontBody);
+      const boxH = simplePad*2 + titleH + (simpleLines.length-1) * Math.round(bodyH*1.4);
+      const boxW = Math.min(w - simplePad*2, Math.max(220, ...simpleLines.map((l,i)=>{ ctx.font = i===0 ? `bold ${titleH}px system-ui,sans-serif` : `${bodyH}px system-ui,sans-serif`; return ctx.measureText(l).width + simplePad*2; })));
+      const bx = simplePad; const by = h - boxH - simplePad;
       ctx.fillStyle = 'rgba(0,0,0,0.35)';
-      const rr = 10;
-      ctx.beginPath();
-      ctx.moveTo(bx+rr, by); ctx.arcTo(bx+bw, by, bx+bw, by+bh, rr); ctx.arcTo(bx+bw, by+bh, bx, by+bh, rr); ctx.arcTo(bx, by+bh, bx, by, rr); ctx.arcTo(bx, by, bx+bw, by, rr); ctx.closePath();
-      ctx.fill();
-      ctx.strokeStyle = 'rgba(255,255,255,0.2)';
-      ctx.stroke();
+      ctx.fillRect(bx, by, boxW, boxH);
+      ctx.fillStyle = cfg.color || '#facc15';
+      ctx.fillRect(bx, by, Math.max(3, bar-1), boxH);
+      let ty2 = by + simplePad + titleH;
+      ctx.shadowColor = 'rgba(0,0,0,0.6)'; ctx.shadowBlur = 3;
+      ctx.fillStyle = cfg.color || '#facc15';
+      ctx.font = `bold ${titleH}px system-ui, sans-serif`;
+      ctx.fillText(simpleLines[0], bx + simplePad + 8, ty2);
       ctx.fillStyle = '#fff';
-      ctx.fillText(badge, bx + 9, by + bh - Math.round(bh * 0.28));
+      ctx.font = `${bodyH}px system-ui, sans-serif`;
+      for (let i=1;i<simpleLines.length;i++){ ty2 += Math.round(bodyH*1.4); ctx.fillText(simpleLines[i], bx + simplePad + 8, ty2); }
+      ctx.shadowBlur = 0;
+    } else {
+      const contentH = Math.round(titleSize * 1.25) + (rows.length - 1) * lineH + pad * 1.6;
+      const wmH = Math.max(Math.round(logoSize + pad * 1.6), contentH + pad);
+      const y0 = h - wmH;
+
+      // gradient bg
+      const g = ctx.createLinearGradient(0, y0, 0, h);
+      g.addColorStop(0, 'rgba(2,6,18,0.20)');
+      g.addColorStop(0.55, 'rgba(2,6,18,0.72)');
+      g.addColorStop(1, 'rgba(2,6,18,0.88)');
+      ctx.fillStyle = g;
+      ctx.fillRect(0, y0, w, wmH);
+
+      // side bar
+      ctx.fillStyle = cfg.color || '#facc15';
+      ctx.fillRect(0, y0, bar, wmH);
+
+      // logo
+      const logoSrc = cfg.logoDataUrl || '/mandala.png';
+      try {
+        const img = await loadImage(logoSrc);
+        const ly = y0 + Math.round((wmH - logoSize) / 2);
+        ctx.save();
+        ctx.beginPath();
+        const r = Math.round(logoSize * 0.18);
+        const lx = bar + Math.round(pad * 0.5);
+        ctx.moveTo(lx + r, ly);
+        ctx.arcTo(lx + logoSize, ly, lx + logoSize, ly + logoSize, r);
+        ctx.arcTo(lx + logoSize, ly + logoSize, lx, ly + logoSize, r);
+        ctx.arcTo(lx, ly + logoSize, lx, ly, r);
+        ctx.arcTo(lx, ly, lx + logoSize, ly, r);
+        ctx.closePath();
+        ctx.clip();
+        ctx.drawImage(img, lx, ly, logoSize, logoSize);
+        ctx.restore();
+      } catch {
+        // ignore logo failure
+      }
+
+      // text
+      let ty = y0 + pad + titleSize;
+      ctx.textBaseline = 'alphabetic';
+      ctx.shadowColor = 'rgba(0,0,0,0.65)';
+      ctx.shadowBlur = 4;
+      ctx.shadowOffsetY = 1;
+      ctx.fillStyle = cfg.color || '#facc15';
+      ctx.font = `bold ${titleSize}px system-ui, sans-serif`;
+      ctx.fillText(cfg.title || 'MANDALA MAPS', textX, ty);
+
+      ctx.fillStyle = '#ffffff';
+      ctx.font = `${bodySize}px system-ui, sans-serif`;
+      for (let i = 1; i < rows.length; i++) {
+        ty += lineH;
+        ctx.fillText(rows[i], textX, ty);
+      }
+
+      // small coords badge (default style extra)
+      if (cfg.showCoords && coordStr) {
+        ctx.shadowBlur = 0;
+        ctx.shadowOffsetY = 0;
+        const badge = `📍 ${coordStr}`;
+        ctx.font = `bold ${Math.max(11, Math.round(bodySize * 0.9))}px ui-monospace, monospace`;
+        const bw = ctx.measureText(badge).width + 18;
+        const bh = Math.round(bodySize * 1.7);
+        const bx = w - bw - pad;
+        const by = y0 + pad;
+        ctx.fillStyle = 'rgba(0,0,0,0.35)';
+        const rr = 10;
+        ctx.beginPath();
+        ctx.moveTo(bx+rr, by); ctx.arcTo(bx+bw, by, bx+bw, by+bh, rr); ctx.arcTo(bx+bw, by+bh, bx, by+bh, rr); ctx.arcTo(bx, by+bh, bx, by, rr); ctx.arcTo(bx, by, bx+bw, by, rr); ctx.closePath();
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(255,255,255,0.2)';
+        ctx.stroke();
+        ctx.fillStyle = '#fff';
+        ctx.fillText(badge, bx + 9, by + bh - Math.round(bh * 0.28));
+      }
     }
 
     setCaptured(canvas.toDataURL('image/jpeg', 0.92));
