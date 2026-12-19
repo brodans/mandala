@@ -4,15 +4,31 @@ export const defaultServers: SpeedTestServer[] = [
   {
     id: 'auto',
     name: 'Auto (Terdekat)',
-    location: 'Ping semua server, pilih tercepat',
+    location: 'Pilih otomatis ping tercepat',
     host: 'speed.cloudflare.com',
     downloadUrl: 'https://speed.cloudflare.com/__down?bytes=50000000',
     uploadUrl: 'https://speed.cloudflare.com/__up',
   },
   {
-    id: 'cloudflare',
-    name: 'Cloudflare Speed',
-    location: 'Anycast (Edge terdekat)',
+    id: 'cgk',
+    name: 'Cloudflare',
+    location: 'Jakarta, Indonesia',
+    host: 'speed.cloudflare.com',
+    downloadUrl: 'https://speed.cloudflare.com/__down?bytes=50000000',
+    uploadUrl: 'https://speed.cloudflare.com/__up',
+  },
+  {
+    id: 'sub',
+    name: 'Cloudflare',
+    location: 'Surabaya, Indonesia',
+    host: 'speed.cloudflare.com',
+    downloadUrl: 'https://speed.cloudflare.com/__down?bytes=50000000',
+    uploadUrl: 'https://speed.cloudflare.com/__up',
+  },
+  {
+    id: 'sin',
+    name: 'Cloudflare',
+    location: 'Singapore',
     host: 'speed.cloudflare.com',
     downloadUrl: 'https://speed.cloudflare.com/__down?bytes=50000000',
     uploadUrl: 'https://speed.cloudflare.com/__up',
@@ -43,52 +59,6 @@ export function normalizeSpeedConfig(raw: unknown): SpeedTestConfig {
     uploadThreads: clampInt(c.uploadThreads, 1, 6, defaultConfig.uploadThreads),
     pingCount: clampInt(c.pingCount, 4, 20, defaultConfig.pingCount),
   };
-}
-
-/** Build a validated custom server from user input. */
-export function createCustomServer(input: { name: string; downloadUrl: string; uploadUrl: string }): SpeedTestServer {
-  const name = (input.name || '').trim();
-  const downloadUrl = (input.downloadUrl || '').trim();
-  const uploadUrl = (input.uploadUrl || '').trim();
-  if (!name) throw new Error('Nama server wajib diisi.');
-  const check = (label: string, value: string) => {
-    let u: URL;
-    try {
-      u = new URL(value);
-    } catch {
-      throw new Error(`${label} harus URL http(s) yang valid.`);
-    }
-    if (!/^https?:$/.test(u.protocol)) throw new Error(`${label} harus memakai http atau https.`);
-    return u;
-  };
-  const dl = check('Download URL', downloadUrl);
-  check('Upload URL', uploadUrl);
-  return {
-    id: `custom_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`,
-    name,
-    location: dl.hostname,
-    host: dl.hostname,
-    downloadUrl,
-    uploadUrl,
-    custom: true,
-  };
-}
-
-/** Validate imported/restored custom server list. */
-export function normalizeCustomServers(raw: unknown): SpeedTestServer[] {
-  if (!Array.isArray(raw)) return [];
-  const out: SpeedTestServer[] = [];
-  for (const item of raw) {
-    if (!item || typeof item !== 'object') continue;
-    const it = item as Partial<SpeedTestServer>;
-    try {
-      const s = createCustomServer({ name: String(it.name || ''), downloadUrl: String(it.downloadUrl || ''), uploadUrl: String(it.uploadUrl || '') });
-      out.push({ ...s, id: typeof it.id === 'string' && it.id.trim() ? it.id : s.id });
-    } catch {
-      // skip invalid entries
-    }
-  }
-  return out.slice(0, 20);
 }
 
 export interface ServerPingResult {

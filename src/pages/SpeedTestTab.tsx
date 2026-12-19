@@ -25,7 +25,7 @@ const phaseLabel: Record<string, string> = {
 export default function SpeedTestTab() {
   const {
     serverId, setServerId, server, state, running, start, stop, history, clearHistory, servers,
-    config, updateConfig, customServers, addCustomServer, removeCustomServer,
+    config, updateConfig,
     serverPings, pingingServers, pingAllServers,
   } = useSpeedTest();
   const [netInfo, setNetInfo] = useState<Record<string,string>>({});
@@ -66,14 +66,11 @@ export default function SpeedTestTab() {
 
       <SpeedServerPanel
         servers={servers}
-        customServers={customServers}
         serverId={serverId}
         setServerId={setServerId}
         serverPings={serverPings}
         pingingServers={pingingServers}
         onPingAll={pingAllServers}
-        onAdd={addCustomServer}
-        onRemove={removeCustomServer}
         running={running}
       />
 
