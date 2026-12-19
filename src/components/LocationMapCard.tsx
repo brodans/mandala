@@ -228,8 +228,12 @@ export default function LocationMapCard() {
   const [routeName, setRouteName] = useState('');
   const [selectedSavedRoute, setSelectedSavedRoute] = useState('');
   const [notice, setNotice] = useState<string | null>(null);
-  const [realisticMode, setRealisticMode] = useState(false);
-  const [pauseAtWaypointSec, setPauseAtWaypointSec] = useState(2);
+  const [realisticMode, setRealisticMode] = useState(() => {
+    try { return localStorage.getItem('mandala_mock_realistic') === '1'; } catch { return false; }
+  });
+  const [pauseAtWaypointSec, setPauseAtWaypointSec] = useState(() => {
+    try { const n = Number(localStorage.getItem('mandala_mock_pause_sec') || '2'); return Number.isFinite(n) ? Math.max(0, Math.min(30, n)) : 2; } catch { return 2; }
+  });
   const pauseUntilRef = useRef<number>(0);
   const waypointsRef = useRef<Waypoint[]>([]);
   const lastPauseIdxRef = useRef<number>(-1);
@@ -266,6 +270,8 @@ export default function LocationMapCard() {
   useEffect(() => { followRef.current = follow; }, [follow]);
   useEffect(() => { speedRef.current = speedKmh; }, [speedKmh]);
   useEffect(() => { waypointsRef.current = waypoints; }, [waypoints]);
+  useEffect(() => { try { localStorage.setItem('mandala_mock_realistic', realisticMode ? '1' : '0'); } catch {} }, [realisticMode]);
+  useEffect(() => { try { localStorage.setItem('mandala_mock_pause_sec', String(pauseAtWaypointSec)); } catch {} }, [pauseAtWaypointSec]);
 
   useEffect(() => {
     try { localStorage.setItem(LS_KEY, JSON.stringify({ waypoints })); } catch {}
