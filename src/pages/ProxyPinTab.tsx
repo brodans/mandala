@@ -4,11 +4,13 @@ import { PageHeader, SectionCard, InfoNote, Chip } from '../components/ui';
 import CustomSelect from '../components/CustomSelect';
 import { showAlert } from '../lib/uiDialog';
 
-type ToolId = 'proxy' | 'request' | 'history' | 'encode' | 'hash' | 'timestamp' | 'json' | 'regex' | 'diff' | 'url' | 'jwt' | 'ws' | 'net';
+type ToolId = 'proxy' | 'request' | 'history' | 'favorites' | 'rules' | 'encode' | 'hash' | 'timestamp' | 'json' | 'regex' | 'diff' | 'url' | 'jwt' | 'ws' | 'net';
 const toolTabs: { id: ToolId; label: string }[] = [
   { id: 'proxy', label: 'Proxy' },
   { id: 'request', label: 'Request' },
   { id: 'history', label: 'History' },
+  { id: 'favorites', label: 'Favorites' },
+  { id: 'rules', label: 'Rules' },
   { id: 'url', label: 'URL Parse' },
   { id: 'encode', label: 'Encode/Decode' },
   { id: 'hash', label: 'Hash' },
@@ -48,6 +50,8 @@ export default function ProxyPinTab() {
   const [loadingReq, setLoadingReq] = useState(false);
   const [history, setHistory] = useLocal<HistItem[]>('mandala_proxy_history', [] as any);
   const [savedReqs, setSavedReqs] = useLocal<any[]>('mandala_proxy_saved', [] as any);
+  const [favorites, setFavorites] = useLocal<any[]>('mandala_proxy_favs', [] as any);
+  const [rules, setRules] = useLocal<any[]>('mandala_proxy_rules', [] as any);
   const [filter, setFilter] = useState('');
 
   const [encIn, setEncIn] = useState(''); const [encOut, setEncOut] = useState('');
@@ -243,22 +247,66 @@ export default function ProxyPinTab() {
       )}
 
       {tool === 'history' && (
-        <SectionCard title="Request History" icon={<History size={16} color="var(--accent)" />} right={<div style={{display:'flex',gap:8}}><button className="btn-ghost" onClick={exportHistory} style={{ padding:'7px 10px' }}><Download size={14}/> Export</button><button className="btn-ghost" onClick={()=>setHistory([] as any)} style={{ padding:'7px 10px' }}><Trash2 size={14}/> Clear</button></div>}>
+        <SectionCard title="Request History" icon={<History size={16} color="var(--accent)" />} right={<div style={{display:'flex',gap:8, flexWrap:'wrap'}}><button className="btn-ghost" onClick={exportHistory} style={{ padding:'7px 10px' }}><Download size={14}/> Export</button><button className="btn-ghost" onClick={()=>setHistory([] as any)} style={{ padding:'7px 10px' }}><Trash2 size={14}/> Clear</button></div>}>
           <div style={{ display:'grid', gap: 10 }}>
             <input className="input" placeholder="Filter history..." value={filter} onChange={e=>setFilter(e.target.value)} />
             {filteredHistory.length === 0 ? <div style={{ color:'var(--muted)', fontSize:13, padding:12 }}>Belum ada history.</div> : (
               <div style={{ display:'grid', gap: 8 }}>
                 {filteredHistory.slice(0,50).map(h => (
-                  <button key={h.id} className="card-soft" style={{ padding: 10, textAlign:'left', cursor:'pointer' }} onClick={() => { setReq(r=>({...r, method:h.method, url:h.url, headers:h.reqHeaders || r.headers, body:h.reqBody || ''})); setResp({status:h.status,time:h.ms,headers:h.headers,body:h.body}); setTool('request'); }}>
-                    <div style={{ display:'flex', justifyContent:'space-between', gap:8, flexWrap:'wrap' }}>
-                      <div style={{ fontWeight:800, color:'var(--text)', fontSize:12 }}><span style={{ color:'var(--accent)' }}>{h.method}</span> <span style={{ wordBreak:'break-all' }}>{h.url}</span></div>
-                      <div style={{ fontSize:11, color:'var(--muted)' }}>{h.status} • {h.ms}ms</div>
+                  <div key={h.id} className="card-soft" style={{ padding: 10 }}>
+                    <button style={{ all:'unset', cursor:'pointer', display:'block', width:'100%' }} onClick={() => { setReq(r=>({...r, method:h.method, url:h.url, headers:h.reqHeaders || r.headers, body:h.reqBody || ''})); setResp({status:h.status,time:h.ms,headers:h.headers,body:h.body}); setTool('request'); }}>
+                      <div style={{ display:'flex', justifyContent:'space-between', gap:8, flexWrap:'wrap' }}>
+                        <div style={{ fontWeight:800, color:'var(--text)', fontSize:12 }}><span style={{ color:'var(--accent)' }}>{h.method}</span> <span style={{ wordBreak:'break-all' }}>{h.url}</span></div>
+                        <div style={{ fontSize:11, color:'var(--muted)' }}>{h.status} • {h.ms}ms</div>
+                      </div>
+                      <div style={{ fontSize:11, color:'var(--muted2)', marginTop:4 }}>{new Date(h.ts).toLocaleString()}</div>
+                    </button>
+                    <div style={{ marginTop:8 }}>
+                      <button className="btn-ghost" style={{ padding:'6px 8px', fontSize:11 }} onClick={()=>setFavorites((p:any[])=>[{id:String(Date.now()),name:`${h.method} ${h.url}`,method:h.method,url:h.url,headers:h.reqHeaders||'{}',body:h.reqBody||''},...(p||[])].slice(0,100))}>★ Favorite</button>
                     </div>
-                    <div style={{ fontSize:11, color:'var(--muted2)', marginTop:4 }}>{new Date(h.ts).toLocaleString()}</div>
-                  </button>
+                  </div>
                 ))}
               </div>
             )}
+          </div>
+        </SectionCard>
+      )}
+
+      {tool === 'favorites' && (
+        <SectionCard title="Favorites" icon={<History size={16} color="var(--accent)" />} right={<button className="btn-ghost" onClick={()=>setFavorites([] as any)} style={{ padding:'7px 10px' }}><Trash2 size={14}/> Clear</button>}>
+          <div style={{ display:'grid', gap: 8 }}>
+            {favorites.length === 0 ? <div style={{ color:'var(--muted)', fontSize:13, padding:12 }}>Belum ada favorite.</div> : favorites.map((it:any)=>(
+              <div key={it.id} className="card-soft" style={{ padding:10, display:'flex', justifyContent:'space-between', gap:8, flexWrap:'wrap', alignItems:'center' }}>
+                <button className="btn-ghost" style={{ padding:'6px 8px', fontSize:11, textAlign:'left' }} onClick={()=>{ setReq({method:it.method,url:it.url,headers:it.headers||'{}',body:it.body||''}); setTool('request'); }}>{it.name || `${it.method} ${it.url}`}</button>
+                <button className="btn-ghost" style={{ padding:'6px 8px', fontSize:11, color:'var(--bad)' }} onClick={()=>setFavorites((p:any[])=>p.filter(x=>x.id!==it.id))}>Hapus</button>
+              </div>
+            ))}
+          </div>
+        </SectionCard>
+      )}
+
+      {tool === 'rules' && (
+        <SectionCard title="Rules / Rewrite (Local Manager)" icon={<Settings2 size={16} color="var(--accent)" />} right={<button className="btn-ghost" onClick={()=>setRules((p:any[])=>[{id:String(Date.now()),enabled:true,name:'Rule baru',match:'example.com',action:'highlight'},...(p||[])])} style={{ padding:'7px 10px' }}>+ Tambah Rule</button>}>
+          <div style={{ display:'grid', gap: 10 }}>
+            {rules.length === 0 ? <div style={{ color:'var(--muted)', fontSize:13, padding:12 }}>Belum ada rule. Tambahkan rule untuk manajemen filter/rewrite lokal.</div> : rules.map((r:any)=>(
+              <div key={r.id} className="card-soft" style={{ padding:10, display:'grid', gap:8 }}>
+                <div style={{ display:'flex', gap:8, flexWrap:'wrap' }}>
+                  <input className="input" value={r.name} onChange={e=>setRules((p:any[])=>p.map(x=>x.id===r.id?{...x,name:e.target.value}:x))} placeholder="Nama rule" />
+                  <input className="input" value={r.match} onChange={e=>setRules((p:any[])=>p.map(x=>x.id===r.id?{...x,match:e.target.value}:x))} placeholder="Match (domain/path)" />
+                </div>
+                <div style={{ display:'flex', gap:8, flexWrap:'wrap', alignItems:'center' }}>
+                  <select className="input" style={{ width:180 }} value={r.action||'highlight'} onChange={e=>setRules((p:any[])=>p.map(x=>x.id===r.id?{...x,action:e.target.value}:x))}>
+                    <option value="highlight">Highlight</option>
+                    <option value="block">Block (mark)</option>
+                    <option value="rewrite-header">Rewrite Header (note)</option>
+                    <option value="mock">Mock Response (note)</option>
+                  </select>
+                  <button className={`chip ${r.enabled!==false?'':'muted'}`} style={{ cursor:'pointer' }} onClick={()=>setRules((p:any[])=>p.map(x=>x.id===r.id?{...x,enabled:!(x.enabled!==false)}:x))}>{r.enabled!==false?'Enabled':'Disabled'}</button>
+                  <button className="btn-ghost" style={{ padding:'6px 8px', color:'var(--bad)' }} onClick={()=>setRules((p:any[])=>p.filter(x=>x.id!==r.id))}>Hapus</button>
+                </div>
+              </div>
+            ))}
+            <InfoNote>Manager rule lokal untuk workflow ProxyPin (filter/rewrite/mock planning). Eksekusi intercept traffic nyata butuh engine proxy native Android terpisah.</InfoNote>
           </div>
         </SectionCard>
       )}
