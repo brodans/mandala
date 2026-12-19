@@ -57,6 +57,8 @@ import {
   type ProxyHistoryItem,
   type ProxyRequestDraft,
 } from '../lib/proxyTools';
+import { exportHar, importHar } from '../lib/proxyHar';
+import { runAes, type AesEncoding, type AesMode } from '../lib/proxyCrypto';
 import {
   evaluateRules,
   normalizeEnvRows,
@@ -73,7 +75,7 @@ import {
   type ProxyScript,
 } from '../lib/proxyRules';
 
-type ToolId = 'proxy' | 'request' | 'history' | 'favorites' | 'rules' | 'scripts' | 'env' | 'encode' | 'hash' | 'timestamp' | 'json' | 'regex' | 'diff' | 'url' | 'jwt' | 'ws' | 'net';
+type ToolId = 'proxy' | 'request' | 'history' | 'favorites' | 'rules' | 'scripts' | 'env' | 'encode' | 'hash' | 'aes' | 'timestamp' | 'json' | 'regex' | 'diff' | 'url' | 'jwt' | 'ws' | 'net';
 const toolTabs: { id: ToolId; label: string }[] = [
   { id: 'proxy', label: 'Proxy' },
   { id: 'request', label: 'Request' },
@@ -85,6 +87,7 @@ const toolTabs: { id: ToolId; label: string }[] = [
   { id: 'url', label: 'URL Parse' },
   { id: 'encode', label: 'Encode/Decode' },
   { id: 'hash', label: 'Hash' },
+  { id: 'aes', label: 'AES Crypto' },
   { id: 'jwt', label: 'JWT' },
   { id: 'timestamp', label: 'Timestamp' },
   { id: 'json', label: 'JSON' },
@@ -176,6 +179,7 @@ export default function ProxyPinTab() {
   const [scripts, setScripts] = useLocal<ProxyScript[]>('mandala_proxy_scripts', [], (raw) => normalizeScripts(raw).slice(0, 200));
   const [envRows, setEnvRows] = useLocal<EnvRow[]>('mandala_proxy_env', [{ id: 'env1', key: 'baseUrl', value: 'https://httpbin.org' }], (raw) => normalizeEnvRows(raw));
   const [filter, setFilter] = useState('');
+  const [domainFilter, setDomainFilter] = useState('all');
   const [statusFilter, setStatusFilter] = useState<HistoryStatusFilter>('all');
   const [openHistoryId, setOpenHistoryId] = useState('');
   const [busyId, setBusyId] = useState('');
@@ -185,6 +189,11 @@ export default function ProxyPinTab() {
 
   const [encIn, setEncIn] = useState(''); const [encOut, setEncOut] = useState('');
   const [hashIn, setHashIn] = useState(''); const [hashAlgo, setHashAlgo] = useState<HashAlgo>('SHA-256'); const [hashOut, setHashOut] = useState('');
+  const [aesIn, setAesIn] = useState(''); const [aesKey, setAesKey] = useState(''); const [aesIv, setAesIv] = useState('');
+  const [aesMode, setAesMode] = useState<AesMode>('AES-GCM');
+  const [aesKeyEnc, setAesKeyEnc] = useState<AesEncoding>('hex'); const [aesIvEnc, setAesIvEnc] = useState<AesEncoding>('hex');
+  const [aesInEnc, setAesInEnc] = useState<AesEncoding>('base64'); const [aesOutEnc, setAesOutEnc] = useState<AesEncoding>('utf8');
+  const [aesAad, setAesAad] = useState(''); const [aesOut, setAesOut] = useState(''); const [aesBusy, setAesBusy] = useState(false);
   const [tsIn, setTsIn] = useState(String(Math.floor(Date.now() / 1000))); const [tsOut, setTsOut] = useState('');
   const [jsonIn, setJsonIn] = useState('{"hello":"mandala","ok":true}'); const [jsonOut, setJsonOut] = useState('');
   const [regexPattern, setRegexPattern] = useState('(\\d+)'); const [regexFlags, setRegexFlags] = useState('g'); const [regexText, setRegexText] = useState('ID 12345 dan 67890'); const [regexOut, setRegexOut] = useState('');
@@ -214,9 +223,29 @@ export default function ProxyPinTab() {
     return Array.from(dup);
   }, [envRows]);
 
+  const historyDomains = useMemo(() => {
+    const set = new Set<string>();
+    for (const h of history || []) {
+      try {
+        const host = new URL(h.url).hostname;
+        if (host) set.add(host);
+      } catch {
+        // ignore malformed URLs
+      }
+    }
+    return Array.from(set).sort();
+  }, [history]);
+
   const filteredHistory = useMemo(() => {
     const q = filter.trim().toLowerCase();
     return (history || []).filter((h) => {
+      if (domainFilter !== 'all') {
+        try {
+          if (new URL(h.url).hostname !== domainFilter) return false;
+        } catch {
+          return false;
+        }
+      }
       if (statusFilter !== 'all') {
         if (statusFilter === 'error') { if (h.status !== 'ERROR') return false; }
         else if (!h.status.startsWith(statusFilter[0])) return false;
@@ -224,7 +253,7 @@ export default function ProxyPinTab() {
       if (q && !`${h.method} ${h.url} ${h.status}`.toLowerCase().includes(q)) return false;
       return true;
     });
-  }, [history, filter, statusFilter]);
+  }, [history, filter, statusFilter, domainFilter]);
 
   const historyStats = useMemo(() => {
     const list = history || [];
@@ -346,10 +375,6 @@ export default function ProxyPinTab() {
     showAlert('Request disimpan ke Favorites (nama & catatan bisa diedit di tab Favorites).', { title: 'Favorites' });
   };
 
-  const exportHistory = () => {
-    downloadTextFile(`mandala-proxy-history-${Date.now()}.json`, JSON.stringify(filteredHistory, null, 2));
-  };
-
   const importHistoryFile = async (file: File) => {
     const parsed: any = JSON.parse(await file.text());
     const raw = Array.isArray(parsed) ? parsed : parsed?.history;
@@ -361,6 +386,40 @@ export default function ProxyPinTab() {
       return [...add, ...(prev || [])].slice(0, 200);
     });
     showAlert(`${incoming.length} item history diimpor.`, { title: 'Import History' });
+  };
+
+  const exportHistoryHar = () => {
+    const doc = exportHar(filteredHistory);
+    downloadTextFile(`mandala-proxy-history-${Date.now()}.har`, JSON.stringify(doc, null, 2), 'application/json');
+  };
+
+  const importHistoryHarFile = async (file: File) => {
+    const incoming = importHar(await file.text());
+    if (!incoming.length) throw new Error('Tidak ada entry HAR yang valid di file ini.');
+    setHistory((prev) => [...incoming, ...(prev || [])].slice(0, 200));
+    showAlert(`${incoming.length} entry HAR diimpor ke history.`, { title: 'Import HAR' });
+  };
+
+  const doAes = async (op: 'encrypt' | 'decrypt') => {
+    setAesBusy(true);
+    try {
+      const out = await runAes(op, {
+        input: aesIn,
+        key: aesKey,
+        iv: aesIv,
+        mode: aesMode,
+        inputEncoding: aesInEnc,
+        keyEncoding: aesKeyEnc,
+        ivEncoding: aesIvEnc,
+        outputEncoding: aesOutEnc,
+        aad: aesMode === 'AES-GCM' ? aesAad : undefined,
+      });
+      setAesOut(out);
+    } catch (e: any) {
+      setAesOut('Error: ' + (e?.message || e));
+    } finally {
+      setAesBusy(false);
+    }
   };
 
   const exportFavorites = () => {
@@ -653,8 +712,10 @@ export default function ProxyPinTab() {
           icon={<History size={16} color="var(--accent)" />}
           right={
             <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-              <button className="btn-ghost" onClick={exportHistory} style={{ padding: '7px 10px', display: 'inline-flex', alignItems: 'center', gap: 6 }}><Download size={14} /> Export</button>
+              <button className="btn-ghost" onClick={() => downloadTextFile(`mandala-proxy-history-${Date.now()}.json`, JSON.stringify(filteredHistory, null, 2))} style={{ padding: '7px 10px', display: 'inline-flex', alignItems: 'center', gap: 6 }}><Download size={14} /> JSON</button>
+              <button className="btn-ghost" onClick={exportHistoryHar} style={{ padding: '7px 10px', display: 'inline-flex', alignItems: 'center', gap: 6 }}><Download size={14} /> HAR</button>
               <button className="btn-ghost" onClick={() => pickFile('application/json,.json', importHistoryFile, 'Import History')} style={{ padding: '7px 10px', display: 'inline-flex', alignItems: 'center', gap: 6 }}><Upload size={14} /> Import</button>
+              <button className="btn-ghost" onClick={() => pickFile('.har,application/json,.json', importHistoryHarFile, 'Import HAR')} style={{ padding: '7px 10px', display: 'inline-flex', alignItems: 'center', gap: 6 }}><Upload size={14} /> Import HAR</button>
               <button className="btn-ghost" onClick={async () => { const ok = await showConfirm('Hapus semua history request?', { title: 'Hapus History', confirmText: 'Hapus', cancelText: 'Batal', tone: 'danger' }); if (ok) { setHistory([]); setOpenHistoryId(''); } }} style={{ padding: '7px 10px', display: 'inline-flex', alignItems: 'center', gap: 6, color: 'var(--bad)' }}><Trash2 size={14} /> Clear</button>
             </div>
           }
@@ -671,6 +732,7 @@ export default function ProxyPinTab() {
                 <Search size={14} style={{ position: 'absolute', left: 10, top: 11, color: 'var(--muted)' }} />
                 <input className="input" placeholder="Filter history (method/url/status)..." value={filter} onChange={(e) => setFilter(e.target.value)} style={{ paddingLeft: 30 }} />
               </div>
+              <CustomSelect value={domainFilter} onChange={setDomainFilter} options={[{ value: 'all', label: `Semua Domain (${historyDomains.length})` }, ...historyDomains.map((d) => ({ value: d, label: d }))]} />
               <div style={{ display: 'flex', gap: 5, flexWrap: 'wrap' }}>
                 {historyStatusFilters.map((sf) => (
                   <button key={sf.id} className={`chip ${statusFilter === sf.id ? 'active' : ''}`} style={{ cursor: 'pointer', color: statusFilter === sf.id ? 'var(--accent)' : 'var(--muted)' }} onClick={() => setStatusFilter(sf.id)}>{sf.label}</button>
@@ -736,7 +798,7 @@ export default function ProxyPinTab() {
                 })}
               </div>
             )}
-            <InfoNote>History menyimpan hingga 150 request terakhir (termasuk mock response dari rules). Klik item untuk membuka di Composer, gunakan Replay untuk mengirim ulang, Detail untuk inspector request/response, serta Export/Import JSON untuk backup.</InfoNote>
+            <InfoNote>History menyimpan hingga 150 request terakhir (termasuk mock response dari rules). Klik item untuk membuka di Composer, gunakan Replay untuk mengirim ulang, Detail untuk inspector request/response, serta Export/Import JSON, HAR 1.2, dan filter domain untuk backup/investigasi.</InfoNote>
           </div>
         </SectionCard>
       )}
@@ -891,6 +953,36 @@ export default function ProxyPinTab() {
               <button className="btn-ghost" onClick={() => setHashOut(uuidv4())}><Wand2 size={14} /> UUID v4</button>
             </div>
             <input className="input" readOnly value={hashOut} style={{ fontFamily: 'ui-monospace,monospace' }} placeholder="Hash output..." />
+          </div>
+        </SectionCard>
+      )}
+
+      {tool === 'aes' && (
+        <SectionCard title="AES Encrypt / Decrypt (WebCrypto)" icon={<Binary size={16} color="var(--accent)" />} right={<Chip tone="var(--muted)">GCM • CBC • CTR</Chip>}>
+          <div style={{ display: 'grid', gap: 10 }}>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 170px), 1fr))', gap: 10 }}>
+              <label style={{ display: 'grid', gap: 5 }}><span style={{ fontSize: 11, color: 'var(--muted)', fontWeight: 700 }}>Mode</span><CustomSelect value={aesMode} onChange={(v) => setAesMode(v as AesMode)} options={[{ value: 'AES-GCM', label: 'AES-GCM' }, { value: 'AES-CBC', label: 'AES-CBC' }, { value: 'AES-CTR', label: 'AES-CTR' }]} /></label>
+              <label style={{ display: 'grid', gap: 5 }}><span style={{ fontSize: 11, color: 'var(--muted)', fontWeight: 700 }}>Format Key</span><CustomSelect value={aesKeyEnc} onChange={(v) => setAesKeyEnc(v as AesEncoding)} options={[{ value: 'utf8', label: 'UTF-8' }, { value: 'hex', label: 'Hex' }, { value: 'base64', label: 'Base64' }]} /></label>
+              <label style={{ display: 'grid', gap: 5 }}><span style={{ fontSize: 11, color: 'var(--muted)', fontWeight: 700 }}>Format IV/Counter</span><CustomSelect value={aesIvEnc} onChange={(v) => setAesIvEnc(v as AesEncoding)} options={[{ value: 'utf8', label: 'UTF-8' }, { value: 'hex', label: 'Hex' }, { value: 'base64', label: 'Base64' }]} /></label>
+              <label style={{ display: 'grid', gap: 5 }}><span style={{ fontSize: 11, color: 'var(--muted)', fontWeight: 700 }}>Format Input</span><CustomSelect value={aesInEnc} onChange={(v) => setAesInEnc(v as AesEncoding)} options={[{ value: 'utf8', label: 'UTF-8' }, { value: 'base64', label: 'Base64' }, { value: 'hex', label: 'Hex' }]} /></label>
+              <label style={{ display: 'grid', gap: 5 }}><span style={{ fontSize: 11, color: 'var(--muted)', fontWeight: 700 }}>Format Output</span><CustomSelect value={aesOutEnc} onChange={(v) => setAesOutEnc(v as AesEncoding)} options={[{ value: 'utf8', label: 'UTF-8' }, { value: 'base64', label: 'Base64' }, { value: 'hex', label: 'Hex' }]} /></label>
+            </div>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 240px), 1fr))', gap: 10 }}>
+              <label style={{ display: 'grid', gap: 5 }}><span style={{ fontSize: 11, color: 'var(--muted)', fontWeight: 700 }}>Key (16/24/32 byte)</span><input className="input" style={{ fontFamily: 'var(--mono)' }} value={aesKey} onChange={(e) => setAesKey(e.target.value)} placeholder="hex/base64/utf8 key" /></label>
+              <label style={{ display: 'grid', gap: 5 }}><span style={{ fontSize: 11, color: 'var(--muted)', fontWeight: 700 }}>IV / Counter</span><input className="input" style={{ fontFamily: 'var(--mono)' }} value={aesIv} onChange={(e) => setAesIv(e.target.value)} placeholder="GCM: 12 byte • CBC/CTR: 16 byte" /></label>
+            </div>
+            {aesMode === 'AES-GCM' && (
+              <label style={{ display: 'grid', gap: 5 }}><span style={{ fontSize: 11, color: 'var(--muted)', fontWeight: 700 }}>AAD (opsional, UTF-8)</span><input className="input" value={aesAad} onChange={(e) => setAesAad(e.target.value)} placeholder="Additional authenticated data" /></label>
+            )}
+            <label style={{ display: 'grid', gap: 5 }}><span style={{ fontSize: 11, color: 'var(--muted)', fontWeight: 700 }}>Input Ciphertext / Plaintext</span><textarea className="input" style={{ minHeight: 100, fontFamily: 'var(--mono)' }} value={aesIn} onChange={(e) => setAesIn(e.target.value)} placeholder="Tempel payload di sini..." /></label>
+            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+              <button className="btn-primary" disabled={aesBusy} onClick={() => doAes('decrypt')}>{aesBusy ? 'Memproses...' : 'Decrypt'}</button>
+              <button className="btn-ghost" disabled={aesBusy} onClick={() => doAes('encrypt')}>Encrypt</button>
+              <button className="btn-ghost" onClick={() => copyText(aesOut)}><Copy size={14} /> Copy</button>
+              <button className="btn-ghost" onClick={() => { setAesIn(''); setAesOut(''); }}>Clear</button>
+            </div>
+            <textarea className="input" readOnly style={{ minHeight: 120, fontFamily: 'var(--mono)' }} value={aesOut} placeholder="Hasil..." />
+            <InfoNote>Dekripsi/enkripsi berjalan lokal memakai WebCrypto (tidak mengirim key/payload ke server). AES-GCM memakai tag 128-bit; AES-CBC memakai padding PKCS#7; AES-CTR memakai panjang counter 128-bit.</InfoNote>
           </div>
         </SectionCard>
       )}

@@ -1,21 +1,26 @@
+import { useState } from 'react';
 import CustomSelect from './CustomSelect';
-import { Gauge, MapPin, Play, Server, Square, Wifi } from 'lucide-react';
+import { Gauge, MapPin, Play, Server, Settings2, Square, Wifi } from 'lucide-react';
 import { SectionCard, Chip } from './ui';
 import SpeedGauge from './SpeedGauge';
-import type { SpeedTestServer, SpeedTestState } from '../types';
+import type { SpeedTestConfig, SpeedTestServer, SpeedTestState } from '../types';
 
 interface Props {
   state: SpeedTestState;
   serverId: string;
   setServerId: (v: string) => void;
   servers: SpeedTestServer[];
+  serverPings: Record<string, number | null>;
+  config: SpeedTestConfig;
+  onConfigChange: (patch: Partial<SpeedTestConfig>) => void;
   running: boolean;
   onStart: () => void;
   onStop: () => void;
   phaseLabel: Record<string, string>;
 }
 
-export default function SpeedControlCard({ state, serverId, setServerId, servers, running, onStart, onStop, phaseLabel }: Props) {
+export default function SpeedControlCard({ state, serverId, setServerId, servers, serverPings, config, onConfigChange, running, onStart, onStop, phaseLabel }: Props) {
+  const [showAdvanced, setShowAdvanced] = useState(false);
   const server = servers.find((s) => s.id === serverId) || servers[0];
   const gaugeValue = running ? state.currentSpeedMbps : (state.downloadMbps || state.uploadMbps || state.currentSpeedMbps);
   const statusTone = state.phase === 'complete' ? 'var(--good)' : state.phase === 'error' ? 'var(--bad)' : running ? 'var(--accent)' : 'var(--muted)';
@@ -29,7 +34,11 @@ export default function SpeedControlCard({ state, serverId, setServerId, servers
               value={serverId}
               onChange={setServerId}
               disabled={running}
-              options={servers.map((s) => ({ value: s.id, label: s.id === 'auto' ? `⚡ ${s.name} — ${s.location}` : `${s.name} — ${s.location}` }))}
+              options={servers.map((s) => {
+                const ms = serverPings[s.id];
+                const ping = typeof ms === 'number' ? ` • ${ms} ms` : '';
+                return { value: s.id, label: `${s.id === 'auto' ? '⚡ ' : ''}${s.name} — ${s.location}${ping}` };
+              })}
             />
           </label>
           <div className="card-soft" style={{ padding: '10px 12px', minWidth: 0 }}>
@@ -37,6 +46,46 @@ export default function SpeedControlCard({ state, serverId, setServerId, servers
             <div style={{ marginTop: 4, fontSize: 13, fontWeight: 800, color: 'var(--text)', wordBreak: 'break-word' }}>{state.serverName || server.name}</div>
             <div style={{ marginTop: 2, fontSize: 11, color: 'var(--muted2)' }}>{server.host}</div>
           </div>
+        </div>
+
+        <div className="card-soft" style={{ padding: 10, display: 'grid', gap: 10 }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+            <div style={{ fontSize: 12, fontWeight: 800, color: 'var(--text)', display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+              <Settings2 size={13} color="var(--accent)" /> Pengaturan Tes
+            </div>
+            <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+              <span style={{ fontSize: 11, color: 'var(--muted)' }}>
+                ↓ {config.downloadDurationSec}s × {config.downloadThreads} thread • ↑ {config.uploadDurationSec}s × {config.uploadThreads} thread • {config.pingCount} ping
+              </span>
+              <button className="btn-ghost" disabled={running} onClick={() => setShowAdvanced((v) => !v)} style={{ padding: '5px 9px', fontSize: 11 }}>
+                {showAdvanced ? 'Tutup' : 'Ubah'}
+              </button>
+            </div>
+          </div>
+          {showAdvanced && (
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 140px), 1fr))', gap: 10 }}>
+              <label style={{ display: 'grid', gap: 5 }}>
+                <span style={{ fontSize: 11, color: 'var(--muted)', fontWeight: 700 }}>Durasi Download (5–30 dtk)</span>
+                <input className="input" type="number" min={5} max={30} value={config.downloadDurationSec} disabled={running} onChange={(e) => onConfigChange({ downloadDurationSec: Number(e.target.value) })} />
+              </label>
+              <label style={{ display: 'grid', gap: 5 }}>
+                <span style={{ fontSize: 11, color: 'var(--muted)', fontWeight: 700 }}>Thread Download (1–8)</span>
+                <input className="input" type="number" min={1} max={8} value={config.downloadThreads} disabled={running} onChange={(e) => onConfigChange({ downloadThreads: Number(e.target.value) })} />
+              </label>
+              <label style={{ display: 'grid', gap: 5 }}>
+                <span style={{ fontSize: 11, color: 'var(--muted)', fontWeight: 700 }}>Durasi Upload (5–30 dtk)</span>
+                <input className="input" type="number" min={5} max={30} value={config.uploadDurationSec} disabled={running} onChange={(e) => onConfigChange({ uploadDurationSec: Number(e.target.value) })} />
+              </label>
+              <label style={{ display: 'grid', gap: 5 }}>
+                <span style={{ fontSize: 11, color: 'var(--muted)', fontWeight: 700 }}>Thread Upload (1–6)</span>
+                <input className="input" type="number" min={1} max={6} value={config.uploadThreads} disabled={running} onChange={(e) => onConfigChange({ uploadThreads: Number(e.target.value) })} />
+              </label>
+              <label style={{ display: 'grid', gap: 5 }}>
+                <span style={{ fontSize: 11, color: 'var(--muted)', fontWeight: 700 }}>Jumlah Ping (4–20)</span>
+                <input className="input" type="number" min={4} max={20} value={config.pingCount} disabled={running} onChange={(e) => onConfigChange({ pingCount: Number(e.target.value) })} />
+              </label>
+            </div>
+          )}
         </div>
 
         <div style={{ padding: '8px 0 2px' }}>

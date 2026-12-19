@@ -5,6 +5,7 @@ import SpeedResultCards from '../components/SpeedResultCards';
 import SpeedControlCard from '../components/SpeedControlCard';
 import SpeedHistoryList from '../components/SpeedHistoryList';
 import SpeedAnalyticsCard from '../components/SpeedAnalyticsCard';
+import SpeedServerPanel from '../components/SpeedServerPanel';
 import ActivitySuitabilityCard from '../components/ActivitySuitabilityCard';
 import BandwidthCalcCard from '../components/BandwidthCalcCard';
 import PingPanel from '../components/PingPanel';
@@ -22,7 +23,11 @@ const phaseLabel: Record<string, string> = {
 };
 
 export default function SpeedTestTab() {
-  const { serverId, setServerId, server, state, running, start, stop, history, clearHistory, servers } = useSpeedTest();
+  const {
+    serverId, setServerId, server, state, running, start, stop, history, clearHistory, servers,
+    config, updateConfig, customServers, addCustomServer, removeCustomServer,
+    serverPings, pingingServers, pingAllServers,
+  } = useSpeedTest();
   const [netInfo, setNetInfo] = useState<Record<string,string>>({});
   useEffect(() => {
     (async () => {
@@ -41,7 +46,7 @@ export default function SpeedTestTab() {
       <PageHeader
         icon={<Gauge size={20} />}
         title="Penguji Kecepatan Real-time"
-        subtitle="Uji kecepatan download, upload, ping, jitter, dan packet loss dengan speedometer dan pemilihan server otomatis (terdekat)."
+        subtitle="Uji download, upload, ping, jitter, packet loss, bufferbloat, dan server otomatis terdekat dengan speedometer profesional."
         right={<Chip tone={running ? 'var(--good)' : state.phase === 'complete' ? 'var(--good)' : 'var(--muted)'}>{phaseLabel[state.phase]}</Chip>}
       />
 
@@ -50,10 +55,26 @@ export default function SpeedTestTab() {
         serverId={serverId}
         setServerId={setServerId}
         servers={servers}
+        serverPings={serverPings}
+        config={config}
+        onConfigChange={updateConfig}
         running={running}
         onStart={start}
         onStop={stop}
         phaseLabel={phaseLabel}
+      />
+
+      <SpeedServerPanel
+        servers={servers}
+        customServers={customServers}
+        serverId={serverId}
+        setServerId={setServerId}
+        serverPings={serverPings}
+        pingingServers={pingingServers}
+        onPingAll={pingAllServers}
+        onAdd={addCustomServer}
+        onRemove={removeCustomServer}
+        running={running}
       />
 
       <SpeedResultCards state={{ ...state, serverName: state.serverName || server.name }} />
@@ -125,9 +146,9 @@ export default function SpeedTestTab() {
 
       <SectionCard title="Tentang Tes" icon={<Info size={16} color="var(--accent)" />}>
         <div style={{ color: 'var(--muted)', fontSize: 12.5, lineHeight: 1.75 }}>
-          Tes menggunakan endpoint Cloudflare untuk mengukur <b style={{ color: 'var(--text)' }}>ping</b> (rata-rata),{' '}
+          Tes default menggunakan endpoint Cloudflare (dapat ditambah server kustom dengan CORS) untuk mengukur <b style={{ color: 'var(--text)' }}>ping</b> (rata-rata),{' '}
           <b style={{ color: 'var(--text)' }}>jitter</b> (variasi), <b style={{ color: 'var(--text)' }}>packet loss</b> (estimasi),{' '}
-          <b style={{ color: 'var(--text)' }}>download</b> (multi-stream), dan <b style={{ color: 'var(--text)' }}>upload</b> (POST payload).
+          <b style={{ color: 'var(--text)' }}>download</b> (multi-stream), <b style={{ color: 'var(--text)' }}>upload</b> (POST payload), serta <b style={{ color: 'var(--text)' }}>loaded ping</b> saat link jenuh untuk menilai bufferbloat. Durasi, jumlah thread, dan jumlah sampel ping dapat diatur dari Pengaturan Tes.
         </div>
       </SectionCard>
     </div>

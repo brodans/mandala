@@ -57,7 +57,7 @@ export function toCsv(headers: string[], rows: Array<Array<string | number | boo
 
 export function speedHistoryToCsv(items: SpeedHistoryEntry[]): string {
   return toCsv(
-    ['timestamp', 'server', 'download_mbps', 'upload_mbps', 'ping_ms', 'jitter_ms', 'packet_loss'],
+    ['timestamp', 'server', 'download_mbps', 'upload_mbps', 'ping_ms', 'jitter_ms', 'packet_loss', 'loaded_ping_ms'],
     items.map((x) => [
       new Date(x.ts).toISOString(),
       x.serverName || '',
@@ -66,6 +66,7 @@ export function speedHistoryToCsv(items: SpeedHistoryEntry[]): string {
       x.pingMs.toFixed(1),
       x.jitterMs.toFixed(1),
       x.packetLoss.toFixed(1),
+      typeof x.loadedPingMs === 'number' ? x.loadedPingMs.toFixed(1) : '',
     ])
   );
 }

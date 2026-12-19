@@ -33,5 +33,7 @@ export const KEYS = {
   redialRing: 'redial_ring',
   redialMax: 'redial_max',
   selectedServer: 'speed_server',
+  speedConfig: 'speed_test_config',
+  speedServers: 'speed_custom_servers',
   lastSpeed: 'last_speed_result',
 } as const;

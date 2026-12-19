@@ -90,6 +90,15 @@ export interface SpeedTestServer {
   host: string;
   downloadUrl: string;
   uploadUrl: string;
+  custom?: boolean;
+}
+
+export interface SpeedTestConfig {
+  downloadDurationSec: number;
+  uploadDurationSec: number;
+  downloadThreads: number;
+  uploadThreads: number;
+  pingCount: number;
 }
 
 export type SpeedPhase = 'idle' | 'ping' | 'download' | 'upload' | 'complete' | 'error';
@@ -105,6 +114,8 @@ export interface SpeedTestState {
   currentSpeedMbps: number;
   error?: string;
   serverName?: string;
+  /** Latency measured while download streams are saturating the link. */
+  loadedPingMs?: number;
 }
 
 export interface RedialerState {

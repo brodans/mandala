@@ -10,6 +10,7 @@ export interface SpeedHistoryEntry {
   downloadMbps: number;
   uploadMbps: number;
   serverName: string;
+  loadedPingMs?: number;
 }
 
 const HISTORY_KEY = 'speed_history_v1';
@@ -29,6 +30,7 @@ export function addSpeedHistory(state: SpeedTestState): SpeedHistoryEntry[] {
     downloadMbps: state.downloadMbps,
     uploadMbps: state.uploadMbps,
     serverName: state.serverName || '-',
+    ...(typeof state.loadedPingMs === 'number' && Number.isFinite(state.loadedPingMs) ? { loadedPingMs: state.loadedPingMs } : {}),
   };
   const next = [entry, ...getSpeedHistory()].slice(0, 20);
   store.set(HISTORY_KEY, next);

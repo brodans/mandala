@@ -15,7 +15,7 @@ export default function SpeedHistoryList({ items }: { items: SpeedHistoryEntry[]
               </div>
               <div style={{ textAlign: 'right', fontSize: 12, color: 'var(--muted)', lineHeight: 1.7 }}>
                 <div><span style={{ color: 'var(--accent2)', fontWeight: 700 }}>↓ {h.downloadMbps.toFixed(1)}</span> / <span style={{ color: '#f59e0b', fontWeight: 700 }}>↑ {h.uploadMbps.toFixed(1)}</span> Mbps</div>
-                <div>{h.pingMs.toFixed(0)} ms · jitter {h.jitterMs.toFixed(0)} ms · loss {h.packetLoss.toFixed(1)}%</div>
+                <div>{h.pingMs.toFixed(0)} ms · jitter {h.jitterMs.toFixed(0)} ms · loss {h.packetLoss.toFixed(1)}%{typeof h.loadedPingMs === 'number' ? ` · loaded ${h.loadedPingMs.toFixed(0)} ms` : ''}</div>
               </div>
             </div>
           ))}

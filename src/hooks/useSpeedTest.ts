@@ -1,7 +1,14 @@
-import { useEffect, useRef, useState } from 'react';
-import type { SpeedTestState } from '../types';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import type { SpeedTestConfig, SpeedTestServer, SpeedTestState } from '../types';
 import { store, KEYS } from '../lib/storage';
-import { SpeedTestEngine, defaultServers } from '../lib/speedtest';
+import {
+  SpeedTestEngine,
+  createCustomServer,
+  defaultConfig,
+  defaultServers,
+  normalizeCustomServers,
+  normalizeSpeedConfig,
+} from '../lib/speedtest';
 import { addSpeedHistory, getSpeedHistory, clearSpeedHistory, type SpeedHistoryEntry } from '../lib/speedHistory';
 import { notifySpeedTestDone } from '../lib/notifications';
 import { showConfirm } from '../lib/uiDialog';
@@ -19,19 +26,30 @@ const initial: SpeedTestState = {
 
 export function useSpeedTest() {
   const [serverId, setServerId] = useState(() => store.get(KEYS.selectedServer, 'auto'));
+  const [customServers, setCustomServers] = useState<SpeedTestServer[]>(() => normalizeCustomServers(store.get(KEYS.speedServers, [])));
+  const [config, setConfig] = useState<SpeedTestConfig>(() => normalizeSpeedConfig(store.get(KEYS.speedConfig, defaultConfig)));
   const [state, setState] = useState<SpeedTestState>(() => store.get(KEYS.lastSpeed, initial));
   const [history, setHistory] = useState<SpeedHistoryEntry[]>(() => getSpeedHistory());
+  const [serverPings, setServerPings] = useState<Record<string, number | null>>({});
+  const [pingingServers, setPingingServers] = useState(false);
   const engineRef = useRef<SpeedTestEngine | null>(null);
   if (!engineRef.current) engineRef.current = new SpeedTestEngine();
 
-  const server = defaultServers.find((s) => s.id === serverId) || defaultServers[0];
+  const servers = useMemo(() => [...defaultServers, ...customServers], [customServers]);
+  const server = servers.find((s) => s.id === serverId) || servers[0];
   const running = state.phase === 'ping' || state.phase === 'download' || state.phase === 'upload';
 
   useEffect(() => { store.set(KEYS.selectedServer, serverId); }, [serverId]);
+  useEffect(() => { store.set(KEYS.speedConfig, config); }, [config]);
+  useEffect(() => { store.set(KEYS.speedServers, customServers); }, [customServers]);
+  useEffect(() => {
+    if (!servers.some((s) => s.id === serverId)) setServerId('auto');
+  }, [servers, serverId]);
 
   const start = async () => {
-    setState((s) => ({ ...s, phase: 'ping', progress: 0, error: undefined, serverName: server.name }));
-    await engineRef.current!.run(server, (s) => {
+    const chosen = servers.find((s) => s.id === serverId) || servers[0];
+    setState((s) => ({ ...s, phase: 'ping', progress: 0, error: undefined, loadedPingMs: undefined, serverName: chosen.name }));
+    await engineRef.current!.run(chosen, (s) => {
       setState(s);
       if (s.phase === 'complete') {
         store.set(KEYS.lastSpeed, s);
@@ -39,7 +57,7 @@ export function useSpeedTest() {
         notifySpeedTestDone(s.downloadMbps, s.uploadMbps, s.pingMs);
       }
       if (s.phase === 'error' || s.phase === 'idle') store.set(KEYS.lastSpeed, s);
-    });
+    }, servers, config);
   };
 
   const stop = () => {
@@ -54,5 +72,47 @@ export function useSpeedTest() {
     setHistory([]);
   };
 
-  return { serverId, setServerId, server, state, running, start, stop, history, clearHistory, servers: defaultServers };
+  const updateConfig = (patch: Partial<SpeedTestConfig>) => {
+    setConfig((prev) => normalizeSpeedConfig({ ...prev, ...patch }));
+  };
+
+  const pingAllServers = async () => {
+    if (pingingServers) return;
+    setPingingServers(true);
+    try {
+      const results = await engineRef.current!.pingServers(servers, (r) => {
+        setServerPings((prev) => ({ ...prev, [r.serverId]: r.pingMs }));
+      });
+      const map: Record<string, number | null> = {};
+      for (const r of results) map[r.serverId] = r.pingMs;
+      setServerPings(map);
+    } finally {
+      setPingingServers(false);
+    }
+  };
+
+  const addCustomServer = (input: { name: string; downloadUrl: string; uploadUrl: string }) => {
+    const created = createCustomServer(input);
+    setCustomServers((prev) => [...prev, created].slice(0, 20));
+    setServerId(created.id);
+    return created;
+  };
+
+  const removeCustomServer = (id: string) => {
+    setCustomServers((prev) => prev.filter((s) => s.id !== id));
+    setServerPings((prev) => {
+      const next = { ...prev };
+      delete next[id];
+      return next;
+    });
+    if (serverId === id) setServerId('auto');
+  };
+
+  return {
+    serverId, setServerId, server, servers, state, running, start, stop,
+    history, clearHistory,
+    config, updateConfig,
+    customServers, addCustomServer, removeCustomServer,
+    serverPings, pingingServers, pingAllServers,
+  };
 }
