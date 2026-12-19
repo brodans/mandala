@@ -115,6 +115,7 @@ if (existsSync(manifestPath)) {
     'android.permission.FOREGROUND_SERVICE_SPECIAL_USE',
     'android.permission.FOREGROUND_SERVICE_SYSTEM_EXEMPTED',
     'android.permission.FOREGROUND_SERVICE_LOCATION',
+    'android.permission.CAMERA',
     'android.permission.POST_NOTIFICATIONS',
     'android.permission.SYSTEM_ALERT_WINDOW',
     'android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS',
