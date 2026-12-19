@@ -3,8 +3,8 @@ import maplibregl, { type GeoJSONSource, type Map as MlMap, type Marker } from '
 import 'maplibre-gl/dist/maplibre-gl.css';
 import {
   Crosshair, LocateFixed, MapPin, Pause, Play, RotateCcw, Navigation,
-  Search, Route, Trash2, Download, Upload, Repeat,
-  MapPinned, Copy, Smartphone,
+  Search, Route, Trash2, Repeat,
+  MapPinned, Smartphone,
 } from 'lucide-react';
 import { SectionCard, Metric, Chip } from './ui';
 import {
@@ -21,7 +21,6 @@ import {
 } from '../lib/bridge';
 import { notify, notifyMockLocationStarted, notifyMockLocationStopped } from '../lib/notifications';
 import { showAlert } from '../lib/uiDialog';
-import CustomSelect from './CustomSelect';
 
 type Pt = { lat: number; lng: number };
 type Waypoint = Pt & { id: string; label?: string };
@@ -136,19 +135,6 @@ async function searchPlace(q: string): Promise<Array<{ name: string; lat: number
   return json.map((it: any) => ({ name: it.display_name, lat: parseFloat(it.lat), lng: parseFloat(it.lon) }));
 }
 
-function buildGpx(points: Pt[], name: string): string {
-  const pts = points.map(p => `      <trkpt lat="${p.lat.toFixed(7)}" lon="${p.lng.toFixed(7)}"></trkpt>`).join('\n');
-  return `<?xml version="1.0" encoding="UTF-8"?>
-<gpx version="1.1" creator="Mandala Net" xmlns="http://www.topografix.com/GPX/1/1">
-  <trk>
-    <name>${name}</name>
-    <trkseg>
-${pts}
-    </trkseg>
-  </trk>
-</gpx>`;
-}
-
 const LS_KEY = 'mandala_mock_route_v1';
 const LS_ROUTES_KEY = 'mandala_mock_routes_v1';
 
@@ -225,36 +211,12 @@ export default function LocationMapCard() {
   const [routeName, setRouteName] = useState('');
   const [selectedSavedRoute, setSelectedSavedRoute] = useState('');
   const [notice, setNotice] = useState<string | null>(null);
-  const [realisticMode, setRealisticMode] = useState(() => {
-    try { return localStorage.getItem('mandala_mock_realistic') === '1'; } catch { return false; }
-  });
-  const [pauseAtWaypointSec, setPauseAtWaypointSec] = useState(() => {
-    try { const n = Number(localStorage.getItem('mandala_mock_pause_sec') || '2'); return Number.isFinite(n) ? Math.max(0, Math.min(30, n)) : 2; } catch { return 2; }
-  });
+  const realisticMode = true;
+  const pauseAtWaypointSec = 0;
   const pauseUntilRef = useRef<number>(0);
   const waypointsRef = useRef<Waypoint[]>([]);
   const lastPauseIdxRef = useRef<number>(-1);
 
-  const DEMO_ROUTES: { name: string; waypoints: Waypoint[] }[] = [
-    { name: 'Jakarta - Monas Loop', waypoints: [
-      { id: uid(), lat: -6.175392, lng: 106.827153, label: 'Monas' },
-      { id: uid(), lat: -6.182000, lng: 106.830700, label: 'Gambir' },
-      { id: uid(), lat: -6.186800, lng: 106.823000, label: 'Thamrin' },
-      { id: uid(), lat: -6.175392, lng: 106.827153, label: 'Monas' },
-    ]},
-    { name: 'Bandung - Alun-Alun', waypoints: [
-      { id: uid(), lat: -6.921830, lng: 107.607020, label: 'Alun-alun' },
-      { id: uid(), lat: -6.914744, lng: 107.609810, label: 'Braga' },
-      { id: uid(), lat: -6.910000, lng: 107.610000, label: 'Merdeka' },
-      { id: uid(), lat: -6.921830, lng: 107.607020, label: 'Alun-alun' },
-    ]},
-    { name: 'Yogyakarta - Malioboro', waypoints: [
-      { id: uid(), lat: -7.792640, lng: 110.365960, label: 'Tugu' },
-      { id: uid(), lat: -7.801389, lng: 110.364722, label: 'Malioboro' },
-      { id: uid(), lat: -7.811111, lng: 110.364444, label: 'Kraton' },
-      { id: uid(), lat: -7.792640, lng: 110.365960, label: 'Tugu' },
-    ]},
-  ];
 
   const [savedRoutes, setSavedRoutes] = useState<SavedRoute[]>(() => {
     try {
@@ -267,8 +229,6 @@ export default function LocationMapCard() {
   useEffect(() => { followRef.current = follow; }, [follow]);
   useEffect(() => { speedRef.current = speedKmh; }, [speedKmh]);
   useEffect(() => { waypointsRef.current = waypoints; }, [waypoints]);
-  useEffect(() => { try { localStorage.setItem('mandala_mock_realistic', realisticMode ? '1' : '0'); } catch {} }, [realisticMode]);
-  useEffect(() => { try { localStorage.setItem('mandala_mock_pause_sec', String(pauseAtWaypointSec)); } catch {} }, [pauseAtWaypointSec]);
 
   useEffect(() => {
     try { localStorage.setItem(LS_KEY, JSON.stringify({ waypoints })); } catch {}
@@ -627,53 +587,6 @@ export default function LocationMapCard() {
     mapRef.current.fitBounds([[minLng, minLat], [maxLng, maxLat]], { padding: 50, duration: 600 });
   };
 
-  const copyCoords = async () => {
-    const text = `${pos.lat.toFixed(6)}, ${pos.lng.toFixed(6)}`;
-    try { await navigator.clipboard.writeText(text); } catch {}
-  };
-
-  const exportGpx = () => {
-    const pts = routePoints.length > 1 ? routePoints : trail;
-    const gpx = buildGpx(pts, 'Mandala Mock Route');
-    const blob = new Blob([gpx], { type: 'application/gpx+xml' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url; a.download = 'mandala-route.gpx'; a.click();
-    URL.revokeObjectURL(url);
-  };
-
-  const importGpx = async (file: File) => {
-    const text = await file.text();
-    const doc = new DOMParser().parseFromString(text, 'application/xml');
-    const trkpts = Array.from(doc.querySelectorAll('trkpt'));
-    let pts: Pt[] = trkpts.map(n => ({ lat: parseFloat(n.getAttribute('lat') || '0'), lng: parseFloat(n.getAttribute('lon') || '0') }))
-      .filter(p => Number.isFinite(p.lat) && Number.isFinite(p.lng));
-    if (pts.length < 2) {
-      const wpts = Array.from(doc.querySelectorAll('rtept, wpt'));
-      pts = wpts.map(n => ({ lat: parseFloat(n.getAttribute('lat') || '0'), lng: parseFloat(n.getAttribute('lon') || '0') }))
-        .filter(p => Number.isFinite(p.lat) && Number.isFinite(p.lng));
-    }
-    if (pts.length < 2) return;
-    const step = Math.max(1, Math.floor(pts.length / 10));
-    const sampled: Waypoint[] = [];
-    for (let i = 0; i < pts.length; i += step) sampled.push({ ...pts[i], id: uid(), label: `WP${sampled.length + 1}` });
-    const last = pts[pts.length - 1];
-    if (haversine(sampled[sampled.length - 1], last) > 20) sampled.push({ ...last, id: uid(), label: `WP${sampled.length + 1}` });
-    setWaypoints(sampled.slice(0, 12));
-    setRoutePoints(pts);
-    setTimeout(fitRoute, 300);
-  };
-
-  const clearWaypoints = () => {
-    setWaypoints([{ id: uid(), lat: pos.lat, lng: pos.lng, label: 'Start' }]);
-    setRoutePoints([]);
-    resetSim();
-  };
-
-  const reverseRoute = () => {
-    setWaypoints(prev => [...prev].reverse().map((p, i) => ({ ...p, label: i === 0 ? 'A' : i === prev.length - 1 ? 'B' : `WP${i}` })));
-    resetSim();
-  };
 
   const doSearch = async () => {
     if (!searchQ.trim()) return;
@@ -809,25 +722,9 @@ export default function LocationMapCard() {
     setTimeout(() => fitRoute(), 700);
   };
 
-  const deleteSavedRoute = () => {
-    if (!selectedSavedRoute) return;
-    setSavedRoutes(prev => prev.filter(r => r.id !== selectedSavedRoute));
-    setSelectedSavedRoute('');
-  };
-
-  const loadDemoRoute = (name: string) => {
-    const r = DEMO_ROUTES.find(x => x.name === name);
-    if (!r) return;
-    const wps = r.waypoints.map(w => ({ ...w, id: uid() }));
-    setWaypoints(wps);
-    setRunning(false);
-    segRef.current = 0; segProgressRef.current = 0; lastTsRef.current = null;
-    const start = wps[0] || DEFAULT_CENTER;
-    setPos(start); setTrail([start]); trailRef.current = [start]; setDistanceM(0); setHeading(0); setSpeedKmhDisplay(0);
-    lastPosRef.current = start;
-    markerRef.current?.setLngLat([start.lng, start.lat]);
-    setSourceData('trail', lineFromPts([start]));
-    setTimeout(() => fitRoute(), 700);
+  const deleteSavedRouteById = (id: string) => {
+    setSavedRoutes(prev => prev.filter(r => r.id !== id));
+    setSelectedSavedRoute(prev => (prev === id ? '' : prev));
   };
 
   const useMyLocationAsStart = () => {
@@ -1090,11 +987,10 @@ export default function LocationMapCard() {
       )}
 
       {mode === 'mock' && (
-        <div className="card-soft" style={{ padding: 12, marginBottom: 10 }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', gap: 10, alignItems: 'center', flexWrap: 'wrap', marginBottom: 8 }}>
+        <div className="card-soft" style={{ padding: 12, marginBottom: 10, display: 'grid', gap: 12 }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
             <div style={{ fontSize: 12, color: 'var(--muted)' }}>
-              Kecepatan: <b style={{ color: 'var(--text)' }}>{speedKmh.toFixed(0)} km/h</b>
-              <span style={{ marginLeft: 8, color: 'var(--muted2)' }}>({(speedKmh / 3.6).toFixed(1)} m/s)</span>
+              Kecepatan <b style={{ color: 'var(--text)' }}>{speedKmh.toFixed(0)} km/h</b>
             </div>
             <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
               {SPEED_PRESETS.map(p => (
@@ -1106,68 +1002,42 @@ export default function LocationMapCard() {
           </div>
           <input type="range" min={1} max={140} value={speedKmh} onChange={(e) => setSpeedKmh(Number(e.target.value))} style={{ width: '100%' }} />
 
-          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 10, alignItems: 'center' }}>
-            <button className="btn-ghost" onClick={() => setRealisticMode(v => !v)} style={{ padding: '7px 10px', fontSize: 11, color: realisticMode ? 'var(--accent)' : undefined, borderColor: realisticMode ? 'var(--accent)' : undefined }}>
-              Mode Realistis {realisticMode ? 'ON' : 'OFF'}
-            </button>
-            {realisticMode && (
-              <label style={{ display: 'inline-flex', alignItems: 'center', gap: 8, fontSize: 11, color: 'var(--muted)' }}>
-                Jeda waypoint (detik)
-                <input className="input" type="number" min={0} max={30} value={pauseAtWaypointSec} onChange={(e) => setPauseAtWaypointSec(Math.max(0, Math.min(30, Number(e.target.value || 0))))} style={{ width: 84, padding: '7px 8px' }} />
-              </label>
-            )}
-            <span style={{ fontSize: 10.5, color: 'var(--muted2)' }}>Variasi kecepatan otomatis + jeda di titik rute.</span>
+          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+            <button className="btn-ghost" onClick={useMyLocationAsStart} style={{ padding: '7px 10px', fontSize: 11 }}><LocateFixed size={12} /> Lokasi Saya</button>
+            <button className="btn-ghost" onClick={addWaypointFromCurrent} style={{ padding: '7px 10px', fontSize: 11 }}><MapPinned size={12} /> Tambah Titik</button>
+            <button className="btn-ghost" onClick={setAsMockPointNow} style={{ padding: '7px 10px', fontSize: 11 }}><Crosshair size={12} /> Set Titik</button>
           </div>
 
-          <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 10, alignItems: 'center' }}>
-            <span style={{ fontSize: 11, color: 'var(--muted)', marginRight: 4 }}>Profil:</span>
-            <button className="btn-ghost" style={{ padding: '5px 8px', fontSize: 10.5 }} onClick={() => { setSpeedKmh(5); setRealisticMode(true); setPauseAtWaypointSec(1); }}>Jalan Kaki</button>
-            <button className="btn-ghost" style={{ padding: '5px 8px', fontSize: 10.5 }} onClick={() => { setSpeedKmh(25); setRealisticMode(true); setPauseAtWaypointSec(3); }}>Kota/Macet</button>
-            <button className="btn-ghost" style={{ padding: '5px 8px', fontSize: 10.5 }} onClick={() => { setSpeedKmh(60); setRealisticMode(true); setPauseAtWaypointSec(1); }}>Mobil</button>
-            <button className="btn-ghost" style={{ padding: '5px 8px', fontSize: 10.5 }} onClick={() => { setSpeedKmh(100); setRealisticMode(false); setPauseAtWaypointSec(0); }}>Tol</button>
-          </div>
-
-          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 10 }}>
-            <button className="btn-ghost" onClick={reverseRoute} style={{ padding: '6px 10px', fontSize: 11 }}><Repeat size={12} /> Balik Rute</button>
-            <button className="btn-ghost" onClick={clearWaypoints} style={{ padding: '6px 10px', fontSize: 11, color: 'var(--bad)' }}><Trash2 size={12} /> Hapus Waypoint</button>
-            <button className="btn-ghost" onClick={exportGpx} style={{ padding: '6px 10px', fontSize: 11 }}><Download size={12} /> Export GPX</button>
-            <label className="btn-ghost" style={{ padding: '6px 10px', fontSize: 11, cursor: 'pointer' }}>
-              <Upload size={12} /> Import GPX
-              <input type="file" accept=".gpx,.xml" style={{ display: 'none' }} onChange={(e) => { const f = e.target.files?.[0]; if (f) importGpx(f); e.currentTarget.value = ''; }} />
-            </label>
-            <button className="btn-ghost" onClick={copyCoords} style={{ padding: '6px 10px', fontSize: 11 }}><Copy size={12} /> Copy Koordinat</button>
-            <button className="btn-ghost" onClick={useMyLocationAsStart} style={{ padding: '6px 10px', fontSize: 11 }}><LocateFixed size={12} /> Pakai Lokasi Saya</button>
-            <button className="btn-ghost" onClick={addWaypointFromCurrent} style={{ padding: '6px 10px', fontSize: 11 }}><MapPinned size={12} /> WP dari Posisi</button>
-            <button className="btn-ghost" onClick={setAsMockPointNow} style={{ padding: '6px 10px', fontSize: 11 }}><Crosshair size={12} /> Set Mock Point</button>
-          </div>
-
-          <div style={{ marginTop: 12, paddingTop: 10, borderTop: '1px solid var(--border-subtle)' }}>
-            <div style={{ fontSize: 11.5, fontWeight: 700, color: 'var(--text)', marginBottom: 8 }}>Rute Tersimpan / Preset</div>
-            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 8 }}>
-              <CustomSelect
-                value=""
-                onChange={(v) => { if (v) loadDemoRoute(v); }}
-                placeholder="Muat rute demo..."
-                options={DEMO_ROUTES.map(r => ({ value: r.name, label: r.name }))}
-                style={{ flex: '1 1 220px', minWidth: 160 }}
-              />
-            </div>
-            <div style={{ fontSize: 11.5, fontWeight: 700, color: 'var(--text)', marginBottom: 8 }}>Simpan Rute Sendiri</div>
+          <div style={{ display: 'grid', gap: 8, paddingTop: 10, borderTop: '1px solid var(--border-subtle)' }}>
             <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
               <input className="input" value={routeName} onChange={(e) => setRouteName(e.target.value)} placeholder="Nama rute..." style={{ flex: '1 1 160px', minWidth: 140, padding: '8px 10px', fontSize: 12 }} />
-              <button className="btn-ghost" onClick={saveCurrentRoute} style={{ padding: '7px 10px', fontSize: 11 }}>Simpan Rute</button>
+              <button className="btn-ghost" onClick={saveCurrentRoute} style={{ padding: '7px 10px', fontSize: 11 }}>Simpan</button>
             </div>
-            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 8 }}>
-              <CustomSelect
-                value={selectedSavedRoute}
-                onChange={(v) => loadSavedRoute(v)}
-                placeholder="Pilih rute tersimpan..."
-                options={savedRoutes.map(r => ({ value: r.id, label: `${r.name} (${r.waypoints.length} WP)` }))}
-                style={{ flex: '1 1 220px', minWidth: 160 }}
-              />
-              <button className="btn-ghost" onClick={deleteSavedRoute} disabled={!selectedSavedRoute} style={{ padding: '7px 10px', fontSize: 11, color: 'var(--bad)' }}>Hapus</button>
-            </div>
-            {notice && <div style={{ marginTop: 8, fontSize: 11, color: 'var(--good)' }}>{notice}</div>}
+
+            {savedRoutes.length > 0 && (
+              <div style={{ display: 'grid', gap: 6 }}>
+                {savedRoutes.map(r => (
+                  <div key={r.id} className="card-soft" style={{ padding: '8px 10px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+                    <button
+                      className="btn-ghost"
+                      onClick={() => loadSavedRoute(r.id)}
+                      style={{ padding: 0, border: 'none', background: 'transparent', color: selectedSavedRoute === r.id ? 'var(--accent)' : 'var(--text)', fontSize: 12, fontWeight: 700, textAlign: 'left', cursor: 'pointer' }}
+                    >
+                      {r.name} <span style={{ color: 'var(--muted)', fontWeight: 500 }}>({r.waypoints.length} titik)</span>
+                    </button>
+                    <button
+                      className="btn-ghost"
+                      onClick={() => { deleteSavedRouteById(r.id); }}
+                      style={{ padding: '4px 6px', color: 'var(--bad)' }}
+                      aria-label={`Hapus ${r.name}`}
+                    >
+                      <Trash2 size={13} />
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
+            {notice && <div style={{ fontSize: 11, color: 'var(--good)' }}>{notice}</div>}
           </div>
         </div>
       )}
