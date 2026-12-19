@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { BookOpen, Globe, Network, RadioTower, Search, Server, Settings } from 'lucide-react';
 import { SectionCard, Metric, EmptyState, InfoNote, PageHeader } from '../components/ui';
+import { showToast } from '../lib/toast';
 import CustomSelect from '../components/CustomSelect';
 import PingPanel from '../components/PingPanel';
 import DnsBenchmarkCard from '../components/DnsBenchmarkCard';
@@ -128,7 +129,10 @@ export default function ToolsTab() {
           <SectionCard
             title="Info IP Publik"
             icon={<Server size={16} color="var(--accent)" />}
-            right={<button className="btn-ghost" onClick={runIp} disabled={ipLoading} style={{ padding: '7px 10px', fontSize: 12 }}>{ipLoading ? 'Memuat...' : 'Ambil Info'}</button>}
+            right={<div style={{ display:'flex', gap: 8 }}>
+               {ipInfo?.ip && <button className="btn-ghost" onClick={async () => { try { await navigator.clipboard.writeText(ipInfo.ip || ''); showToast('IP disalin.', 'success'); } catch { showToast('Gagal menyalin IP.', 'error'); } }} style={{ padding: '7px 10px', fontSize: 12 }}>Copy IP</button>}
+              <button className="btn-ghost" onClick={runIp} disabled={ipLoading} style={{ padding: '7px 10px', fontSize: 12 }}>{ipLoading ? 'Memuat...' : 'Ambil Info'}</button>
+            </div>}
           >
             {!ipInfo ? (
               <EmptyState text="Belum ada data IP publik." />

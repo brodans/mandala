@@ -6,8 +6,8 @@ export default function PermissionCenterCard() {
   const items = [
     { label: 'Izin Phone', desc: 'Akses status telepon/sinyal (Android).', icon: <Phone size={16} />, action: () => bridge.requestPhonePermission() },
     { label: 'Izin Lokasi', desc: 'Dibutuhkan untuk info Wi-Fi/cell detail di Android.', icon: <MapPin size={16} />, action: () => bridge.requestLocationPermission() },
-    { label: 'Izin Notifikasi', desc: 'Untuk notifikasi service (Android 13+).', icon: <Bell size={16} />, action: () => bridge.openAppSettings() },
-    { label: 'Pengaturan Aplikasi', desc: 'Buka detail izin aplikasi.', icon: <Settings size={16} />, action: () => bridge.openAppSettings() },
+    { label: 'Izin Notifikasi', desc: 'Untuk notifikasi status/hasil (Android 13+).', icon: <Bell size={16} />, action: () => bridge.requestNotificationPermission() },
+    { label: 'Pengaturan Aplikasi', desc: 'Buka detail izin aplikasi & battery optimization.', icon: <Settings size={16} />, action: () => bridge.openAppSettings() },
   ];
 
   return (
