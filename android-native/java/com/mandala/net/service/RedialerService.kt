@@ -47,6 +47,7 @@ class RedialerService : Service() {
     private var redialJob: Job? = null
     private var ringTimerJob: Job? = null
     private var isPaused = false
+    private var ringWindowDone = false
 
     companion object {
         private val _serviceState = MutableStateFlow(RedialerServiceState())
@@ -102,6 +103,7 @@ class RedialerService : Service() {
         }
 
         callCount++
+        ringWindowDone = false
         updateState(RedialerState.CALLING)
         updateNotification("Memanggil: $targetNumber (Percobaan ke-$callCount)")
 
@@ -137,6 +139,9 @@ class RedialerService : Service() {
                 }
                 startActivity(callIntent)
             }
+
+            // Hold the call/ring window for the configured duration, then end and redial.
+            startRingWindow()
         } catch (t: Throwable) {
             try {
                 val dialIntent = Intent(Intent.ACTION_DIAL).apply {
@@ -150,23 +155,43 @@ class RedialerService : Service() {
         }
     }
 
+    private fun startRingWindow() {
+        ringTimerJob?.cancel()
+        ringTimerJob = serviceScope.launch {
+            var remaining = ringDurationSeconds.coerceAtLeast(1)
+            while (remaining > 0) {
+                if (isPaused) return@launch
+                updateNotification("Memanggil: $targetNumber • sisa ${remaining}d")
+                delay(1000)
+                remaining--
+            }
+            if (isPaused) return@launch
+            ringWindowDone = true
+            endCall()
+            // Give the system a moment to transition call state to IDLE.
+            delay(800)
+            if (!isPaused && _serviceState.value.state == RedialerState.CALLING) {
+                scheduleRedial()
+            }
+        }
+    }
+
     private fun onCallStateChanged(state: Int) {
         val current = _serviceState.value.state
         if (current == RedialerState.IDLE || current == RedialerState.STOPPED || current == RedialerState.CALL_SUCCESS) return
 
         when (state) {
             TelephonyManager.CALL_STATE_OFFHOOK -> {
-                if (ringTimerJob == null || ringTimerJob?.isActive == false) {
-                    if (!isPaused) {
-                        ringTimerJob = serviceScope.launch {
-                            delay(ringDurationSeconds * 1000L)
-                            endCall()
-                        }
-                    }
+                // Ensure ring window is running (holds call until configured ring duration).
+                if ((ringTimerJob == null || ringTimerJob?.isActive == false) && !isPaused && !ringWindowDone) {
+                    startRingWindow()
                 }
             }
             TelephonyManager.CALL_STATE_IDLE -> {
-                ringTimerJob?.cancel()
+                // If ring window is still active, keep waiting until the configured ring duration ends.
+                if (ringTimerJob?.isActive == true && !ringWindowDone) {
+                    return
+                }
                 if (isPaused) updateState(RedialerState.PAUSED) else scheduleRedial()
             }
         }
@@ -195,6 +220,9 @@ class RedialerService : Service() {
             stopRedialProcess()
             return
         }
+        if (_serviceState.value.state == RedialerState.WAITING_TO_REDIAL && redialJob?.isActive == true) return
+        ringTimerJob?.cancel()
+        ringWindowDone = true
         updateState(RedialerState.WAITING_TO_REDIAL)
         redialJob?.cancel()
         redialJob = serviceScope.launch {
@@ -205,7 +233,7 @@ class RedialerService : Service() {
                 }
                 countdown = i
                 updateState(RedialerState.WAITING_TO_REDIAL)
-                updateNotification("Menunggu redial dalam $i detik...")
+                updateNotification("Menunggu redial dalam ${i} detik...")
                 delay(1000)
             }
             if (!isPaused) {
