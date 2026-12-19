@@ -8,74 +8,27 @@ import * as bridge from '../lib/bridge';
 import { dbmLevel } from '../lib/format';
 import WifiChannelChart from './WifiChannelChart';
 import { showAlert } from '../lib/uiDialog';
-import { lookupVendor } from '../lib/oui';
+import {
+  bandLabel,
+  bestChannelPerBand,
+  channelFor,
+  channelOverlap,
+  channelWidth,
+  computeChannelRatings as computeChannelRatingsLocal,
+  fmtDistance,
+  freqBand,
+  securityAudit,
+  signalScore,
+  toApInput,
+  vendorFromBssid,
+  type ChannelRating,
+  type WifiBand,
+} from '../lib/wifiAnalysis';
+import { analyzeChannels } from '../lib/wifiEngine';
 
 type ViewId = 'ap' | 'graph' | 'rating' | 'time' | 'vendor';
 type SortKey = 'signal' | 'ssid' | 'channel' | 'security';
 type BandKey = 'all' | '2.4' | '5' | '6';
-
-function freqBand(freq: number): '2.4' | '5' | '6' | 'unknown' {
-  if (!freq) return 'unknown';
-  if (freq >= 5925) return '6';
-  if (freq > 5000) return '5';
-  if (freq > 2400) return '2.4';
-  return 'unknown';
-}
-function bandLabel(freq: number) {
-  const b = freqBand(freq);
-  if (b === '2.4') return '2.4 GHz';
-  if (b === '5') return '5 GHz';
-  if (b === '6') return '6 GHz';
-  return `${freq || 0} MHz`;
-}
-function channelWidth(freq: number, bw?: string) {
-  if (bw) return bw;
-  if (freqBand(freq) === '2.4') return '20 MHz';
-  if (freqBand(freq) === '5') return '20/40/80 MHz';
-  return '-';
-}
-function estimateDistanceMeters(dbm: number, freqMHz: number) {
-  // FSPL-based rough estimate (indoor-ish): d = 10 ^ ((27.55 - 20log10(f) + |RSSI|) / 20)
-  if (!freqMHz || !dbm || dbm <= -127) return null;
-  const exp = (27.55 - (20 * Math.log10(freqMHz)) + Math.abs(dbm)) / 20;
-  const d = Math.pow(10, exp);
-  if (!isFinite(d) || d < 0) return null;
-  return d;
-}
-function fmtDistance(dbm: number, freqMHz: number) {
-  const d = estimateDistanceMeters(dbm, freqMHz);
-  if (d == null) return '-';
-  if (d < 1) return `${(d * 100).toFixed(0)} cm`;
-  if (d < 100) return `${d.toFixed(1)} m`;
-  return `${(d / 1000).toFixed(2)} km`;
-}
-function securityAudit(sec: string) {
-  const s = (sec || '').toUpperCase();
-  if (!s || s === 'UNKNOWN') return { label: 'Unknown', tone: 'var(--muted)', score: 0, note: 'Tipe keamanan tidak terbaca.' };
-  if (s.includes('WPA3')) return { label: 'Aman (WPA3)', tone: 'var(--good)', score: 4, note: 'Enkripsi modern, paling aman.' };
-  if (s.includes('WPA2')) return { label: 'Cukup Aman (WPA2)', tone: '#84cc16', score: 3, note: 'Aman untuk umum, gunakan password kuat.' };
-  if (s.includes('WPA')) return { label: 'Lemah (WPA)', tone: 'var(--warn)', score: 2, note: 'Standar lama, rawan.' };
-  if (s.includes('WEP')) return { label: 'Tidak Aman (WEP)', tone: 'var(--bad)', score: 1, note: 'Sangat mudah dibobol.' };
-  if (s.includes('OPEN') || s.includes('NONE')) return { label: 'Terbuka', tone: 'var(--bad)', score: 0, note: 'Tanpa enkripsi. Hindari transaksi sensitif.' };
-  return { label: sec, tone: 'var(--muted)', score: 1, note: 'Periksa konfigurasi router.' };
-}
-function signalScore(rssi: number) {
-  // 0..100
-  if (rssi >= -50) return 100;
-  if (rssi <= -100) return 0;
-  return Math.round(2 * (rssi + 100));
-}
-function channelFor(freq: number) {
-  if (!freq) return 0;
-  if (freq === 2484) return 14;
-  if (freq >= 2412 && freq <= 2484) return Math.round((freq - 2412) / 5) + 1;
-  if (freq >= 5000 && freq <= 5900) return Math.round((freq - 5000) / 5);
-  if (freq >= 5925) return Math.round((freq - 5950) / 5) + 1;
-  return 0;
-}
-function vendorFromBssid(bssid: string) {
-  return lookupVendor(bssid);
-}
 
 type WifiRow = WifiNetwork & { _band: ReturnType<typeof freqBand>; _score: number; _sec: ReturnType<typeof securityAudit>; _dist: string; _vendor: string; _ch: number };
 
@@ -94,6 +47,7 @@ export default function WifiAnalyzerCard() {
   const [history, setHistory] = useState<Record<string, { t: number; rssi: number }[]>>({});
   const [snapshots, setSnapshots] = useState<{ts:number; count:number; best:string; bestRssi:number}[]>(() => { try { return JSON.parse(localStorage.getItem('mandala_wifi_snaps')||'[]'); } catch { return []; } });
   const lastScanRef = useRef<number>(0);
+  const [nativeRatings, setNativeRatings] = useState<{ sig: string; list: ChannelRating[]; native: boolean } | null>(null);
 
   const refresh = async () => {
     setLoading(true);
@@ -186,33 +140,39 @@ export default function WifiAnalyzerCard() {
     };
   }, [filtered]);
 
+  const apInputs = useMemo(() => rows.map(toApInput), [rows]);
+  const inputsSig = useMemo(
+    () => apInputs.map((a) => `${a.bssid}:${a.rssi}:${a.channel}`).join('|'),
+    [apInputs],
+  );
+
+  useEffect(() => {
+    if (apInputs.length === 0) return;
+    let cancelled = false;
+    const sig = inputsSig;
+    analyzeChannels(apInputs)
+      .then((res) => { if (!cancelled) setNativeRatings({ sig, list: res.ratings, native: res.native }); })
+      .catch(() => {});
+    return () => { cancelled = true; };
+  }, [inputsSig]);
+
+  const ratings = useMemo<ChannelRating[]>(() => {
+    if (nativeRatings && nativeRatings.sig === inputsSig) return nativeRatings.list;
+    return computeChannelRatingsLocal(apInputs);
+  }, [nativeRatings, inputsSig, apInputs]);
+
   const channelRatings = useMemo(() => {
-    const byBand: Record<'2.4'|'5'|'6', Record<number, { count:number; maxRssi:number; score:number }>> = { '2.4':{}, '5':{}, '6':{} };
-    for (const n of rows) {
-      if (n._band === 'unknown' || !n._ch) continue;
-      const m = byBand[n._band];
-      if (!m[n._ch]) m[n._ch] = { count:0, maxRssi:-127, score:0 };
-      m[n._ch].count += 1;
-      m[n._ch].maxRssi = Math.max(m[n._ch].maxRssi, n.rssi);
-    }
-    for (const b of ['2.4','5','6'] as const) {
-      for (const k of Object.keys(byBand[b])) {
-        const it = byBand[b][Number(k)];
-        // lower count and weaker max RSSI => better channel (less congestion/interference)
-        const congestionPenalty = it.count * 12;
-        const strengthPenalty = Math.max(0, 100 + it.maxRssi); // stronger neighbor = more interference
-        it.score = Math.max(0, 100 - congestionPenalty - Math.round(strengthPenalty * 0.35));
-      }
+    const byBand: Record<'2.4' | '5' | '6', Record<number, { count: number; maxRssi: number; score: number }>> = { '2.4': {}, '5': {}, '6': {} };
+    for (const r of ratings) {
+      if (r.band !== '2.4' && r.band !== '5' && r.band !== '6') continue;
+      byBand[r.band][r.channel] = { count: r.aps, maxRssi: r.maxRssi, score: r.score };
     }
     return byBand;
-  }, [rows]);
+  }, [ratings]);
 
-  const recommendations = useMemo(() => {
-    const pick = (b: '2.4'|'5'|'6') => Object.entries(channelRatings[b])
-      .map(([ch, v]) => ({ ch: Number(ch), ...v }))
-      .sort((a,b)=> (b.score-a.score) || (a.count-b.count) || (a.maxRssi-b.maxRssi))[0];
-    return { '2.4': pick('2.4'), '5': pick('5'), '6': pick('6') };
-  }, [channelRatings]);
+  const recommendations = useMemo(() => bestChannelPerBand(ratings), [ratings]);
+
+  const overlap = useMemo(() => channelOverlap(apInputs, '2.4'), [apInputs]);
 
   const saveSnapshot = () => {
     const best = [...filtered].sort((a,b)=>b.rssi-a.rssi)[0];
@@ -376,18 +336,42 @@ export default function WifiAnalyzerCard() {
 
         {view === 'rating' && (
           <div className="card-soft" style={{ padding: 12, display:'grid', gap: 10 }}>
-            <div style={{ fontSize: 13, fontWeight: 800, color:'var(--text)' }}>Channel Rating (Rekomendasi)</div>
+            <div style={{ display:'flex', justifyContent:'space-between', gap:8, alignItems:'center', flexWrap:'wrap' }}>
+              <div style={{ fontSize: 13, fontWeight: 800, color:'var(--text)' }}>Channel Rating (Rekomendasi)</div>
+              <Chip tone={nativeRatings?.sig === inputsSig && nativeRatings.native ? 'var(--good)' : 'var(--muted)'}>
+                {nativeRatings?.sig === inputsSig && nativeRatings.native ? 'Engine: Rust native' : 'Engine: lokal'}
+              </Chip>
+            </div>
             <div style={{ display:'grid', gridTemplateColumns:'repeat(auto-fit,minmax(180px,1fr))', gap: 10 }}>
               {(['2.4','5','6'] as const).map(b => {
                 const rec = recommendations[b];
                 return (
                   <div key={b} style={{ padding: 12, borderRadius: 12, border:'1px solid var(--border-subtle)', background:'rgba(255,255,255,0.02)' }}>
-                    <div style={{ fontSize: 11, color:'var(--muted)', fontWeight: 700 }}>{b} GHz</div>
-                    <div style={{ marginTop: 6, fontSize: 18, fontWeight: 900, color:'var(--text)' }}>{rec ? `CH ${rec.ch}` : '-'}</div>
-                    <div style={{ marginTop: 4, fontSize: 11, color:'var(--muted)' }}>{rec ? `Skor ${rec.score}/100 • ${rec.count} AP • max ${rec.maxRssi} dBm` : 'Tidak ada data'}</div>
+                    <div style={{ display:'flex', justifyContent:'space-between', gap:6, alignItems:'center' }}>
+                      <span style={{ fontSize: 11, color:'var(--muted)', fontWeight: 700 }}>{b} GHz</span>
+                      <Chip tone={rec && rec.score>=70 ? 'var(--good)' : rec && rec.score>=40 ? 'var(--warn)' : 'var(--bad)'}>{rec ? `Skor ${rec.score}` : '-'}</Chip>
+                    </div>
+                    <div style={{ marginTop: 6, fontSize: 18, fontWeight: 900, color:'var(--text)' }}>{rec ? `CH ${rec.channel}` : '-'}</div>
+                    <div style={{ marginTop: 4, fontSize: 11, color:'var(--muted)' }}>{rec ? `${rec.aps} AP • max ${rec.maxRssi} dBm` : 'Tidak ada data'}</div>
                   </div>
                 );
               })}
+            </div>
+            <div className="card-soft" style={{ padding: 10, display:'grid', gap: 8 }}>
+              <div style={{ fontSize: 12, fontWeight: 800, color:'var(--text)' }}>Interferensi 2.4 GHz (Overlap)</div>
+              <div style={{ display:'flex', gap: 4, alignItems:'flex-end', height: 84 }}>
+                {overlap.filter(o => o.channel <= 13).map((o) => {
+                  const maxI = Math.max(1, ...overlap.map(x => x.interference));
+                  const h = Math.max(2, Math.round((o.interference / maxI) * 64));
+                  return (
+                    <div key={o.channel} title={`CH ${o.channel}: interferensi ${o.interference} • ${o.aps} AP`} style={{ flex: 1, display:'flex', flexDirection:'column', alignItems:'center', gap: 4 }}>
+                      <div style={{ width:'100%', height: h, borderRadius: 4, background: o.interference === 0 ? 'var(--good)' : o.interference >= maxI * 0.66 ? 'var(--bad)' : 'var(--warn)', opacity: 0.85 }} />
+                      <span style={{ fontSize: 9, color:'var(--muted)' }}>{o.channel}</span>
+                    </div>
+                  );
+                })}
+              </div>
+              <div style={{ fontSize: 11, color:'var(--muted)' }}>Channel dengan batang rendah lebih bebas interferensi. Rekomendasi 2.4 GHz: <b style={{ color:'var(--text)' }}>{recommendations['2.4'] ? `CH ${recommendations['2.4'].channel}` : '-'}</b></div>
             </div>
             <div style={{ overflowX:'auto' }}>
               <table style={{ width:'100%', borderCollapse:'collapse', fontSize:12 }}>
@@ -395,14 +379,11 @@ export default function WifiAnalyzerCard() {
                   <th style={{ padding:'8px 6px' }}>Band</th><th style={{ padding:'8px 6px' }}>Channel</th><th style={{ padding:'8px 6px' }}>AP</th><th style={{ padding:'8px 6px' }}>Max RSSI</th><th style={{ padding:'8px 6px' }}>Skor</th>
                 </tr></thead>
                 <tbody>
-                  {(['2.4','5','6'] as const).flatMap(b => Object.entries(channelRatings[b]).map(([ch,v]) => ({ b, ch:Number(ch), ...v })))
-                    .sort((a,b)=> (b.score-a.score) || (a.b.localeCompare(b.b)) || (a.ch-b.ch))
-                    .slice(0,30)
-                    .map((r, i) => (
-                      <tr key={`${r.b}-${r.ch}-${i}`} style={{ borderTop:'1px solid var(--border-subtle)' }}>
-                        <td style={{ padding:'8px 6px' }}>{r.b} GHz</td>
-                        <td style={{ padding:'8px 6px', fontWeight:700 }}>{r.ch}</td>
-                        <td style={{ padding:'8px 6px' }}>{r.count}</td>
+                  {ratings.slice(0,40).map((r, i) => (
+                      <tr key={`${r.band}-${r.channel}-${i}`} style={{ borderTop:'1px solid var(--border-subtle)' }}>
+                        <td style={{ padding:'8px 6px' }}>{r.band} GHz</td>
+                        <td style={{ padding:'8px 6px', fontWeight:700 }}>{r.channel}</td>
+                        <td style={{ padding:'8px 6px' }}>{r.aps}</td>
                         <td style={{ padding:'8px 6px' }}>{r.maxRssi} dBm</td>
                         <td style={{ padding:'8px 6px', color: r.score>=70?'var(--good)':r.score>=40?'var(--warn)':'var(--bad)', fontWeight:800 }}>{r.score}</td>
                       </tr>
