@@ -20,6 +20,8 @@ pub struct ParsedVpnConfig {
     pub has_key: bool,
     pub has_ca: bool,
     pub remotes: Vec<String>,
+    pub cipher: String,
+    pub dev: String,
 }
 
 #[tauri::command]
@@ -38,6 +40,8 @@ fn parse_vpn_config(name: String, config: String) -> ParsedVpnConfig {
     let mut port: u16 = 1194;
     let mut proto = "udp".to_string();
     let mut remotes: Vec<String> = Vec::new();
+    let mut cipher = String::new();
+    let mut dev = String::new();
 
     for line in config.lines() {
         let t = line.trim();
@@ -76,6 +80,8 @@ fn parse_vpn_config(name: String, config: String) -> ParsedVpnConfig {
                     else if pl.starts_with("udp") { proto = "udp".to_string(); }
                 }
             }
+            "cipher" => { if let Some(v) = parts.get(1) { cipher = (*v).to_string(); } }
+            "dev" => { if let Some(v) = parts.get(1) { dev = (*v).to_string(); } }
             _ => {}
         }
     }
@@ -96,6 +102,8 @@ fn parse_vpn_config(name: String, config: String) -> ParsedVpnConfig {
         has_key,
         has_ca,
         remotes,
+        cipher,
+        dev,
     }
 }
 
