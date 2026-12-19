@@ -80,10 +80,10 @@ Prinsip implementasi:
 - Analitik riwayat/tren (DL/UL/loaded ping), klasifikasi kualitas, ringkasan copy/share, export CSV.
 
 ### 6. VPN (`VPN`)
-- Impor/paste `.ovpn` dan tambah profil manual.
-- Parsing & validasi profil di **Rust** (`parse_vpn_config`, `validate_vpn_profile`): server, port, proto, remote, cipher, auth, cert/key, device.
-- Manajemen profil, log aktivitas, kontrol layanan VPN native Android.
-- UX jujur: non-Android tidak menampilkan status connect palsu; pesan jelas saat engine tunnel native belum tersedia.
+- Koneksi VPN satu tombol (Connect/Disconnect) dengan UI sederhana.
+- Sesi VPN native Android melalui `VpnService` (izin VPN sistem, ikon VPN status bar, notifikasi foreground, durasi/RX/TX).
+- Kontrol start/stop dari UI; status koneksi ditampilkan real-time.
+- Non-Android menampilkan pesan jujur bahwa VPN hanya tersedia di Android.
 
 ### 7. Firewall (`Firewall`)
 - Firewall lokal berbasis Android `VpnService`: blokir app per Wi-Fi/seluler.
@@ -95,7 +95,6 @@ Prinsip implementasi:
 - Baterai, thermal zone, sensor, runtime jaringan, keamanan sistem.
 - Ekspor laporan perangkat (Markdown).
 
-### 9. Lokasi (`Lokasi`)
 ### 9. Lokasi (`Lokasi`)
 - Mock GPS native Android (tab khusus, terpisah dari Sinyal).
 - Peta MapLibre: set titik, rute/waypoint, simulasi gerak.
@@ -129,7 +128,7 @@ Mandala/
 │  ├─ lib/                       # Bridge, parser, util, storage, analitik
 │  └─ data/                      # Data referensi (band/OUI/port/operator)
 ├─ src-tauri/                    # Backend Rust (Tauri v2)
-│  ├─ src/lib.rs                 # Command native (VPN parse/validate, Wi-Fi analyze)
+│  ├─ src/lib.rs                 # Command native (Wi-Fi analyze)
 │  ├─ tauri.conf.json
 │  └─ capabilities/
 ├─ android-native/               # Kotlin/Java + res Android (thin glue)

@@ -159,7 +159,7 @@ class MandalaVpnService : VpnService() {
     private fun buildNotif(text: String): Notification {
         val openIntent = Intent(this, MainActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
-            putExtra("tab_to_open", 5) // VPN tab index in INDEX_TO_TAB mapping? (vpn was appended at end; but widget mapping differs) safe to open app
+            putExtra("tab_to_open", 8) // VPN tab index in INDEX_TO_TAB
         }
         val pi = PendingIntent.getActivity(
             this, 10, openIntent,

@@ -73,7 +73,6 @@ declare global {
       vpnConnect?: (configJson: string) => void;
       vpnDisconnect?: () => void;
       vpnGetStatus?: () => string;
-      vpnImportConfig?: (name: string, config: string) => string;
       // Wi-Fi widget
       getWifiWidgetConfig?: () => string;
       setWifiWidgetConfig?: (json: string) => boolean;
