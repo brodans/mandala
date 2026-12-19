@@ -91,10 +91,19 @@ export default function WifiAnalyzerCard() {
   const channelEntries = [...channels.entries()].sort((a,b) => a[0]-b[0]).slice(0, 24);
 
   const exportJson = () => {
-    const blob = new Blob([JSON.stringify({ scannedAt: lastScan, networks: filtered }, null, 2)], { type: 'application/json' });
+    const payload = {
+      scannedAt: lastScan,
+      networks: filtered.map(n => ({ ...n, audit: securityAudit(n.security) })),
+      summary: {
+        total: stats.total,
+        risky: stats.risky,
+        bestRssi: stats.bestRssi,
+      }
+    };
+    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
-    a.href = url; a.download = 'mandala-wifi-scan.json'; a.click();
+    a.href = url; a.download = 'mandala-wifi-audit.json'; a.click();
     URL.revokeObjectURL(url);
   };
 
@@ -151,6 +160,17 @@ export default function WifiAnalyzerCard() {
           style={{ width: 160, flex: '0 0 160px' }}
         />
       </div>
+
+      {(stats.total > 0) && (
+        <div className="card-soft" style={{ padding: 12, marginBottom: 12, border:'1px solid var(--border-subtle)' }}>
+          <div style={{ fontSize: 11, fontWeight: 800, color: 'var(--accent)', marginBottom: 8, textTransform:'uppercase' }}>Audit Keamanan (Defensif)</div>
+          <div style={{ display:'grid', gap: 6, fontSize: 12, color: 'var(--muted)', lineHeight: 1.6 }}>
+            <div>• Jaringan berisiko tinggi (Open/WEP): <b style={{ color: stats.risky > 0 ? 'var(--bad)' : 'var(--good)' }}>{stats.risky}</b></div>
+            <div>• Rekomendasi: gunakan WPA2/WPA3, password kuat, nonaktifkan WPS, dan hindari transaksi sensitif pada Wi‑Fi terbuka.</div>
+            <div>• Catatan: fitur ini hanya audit/diagnostik legal untuk jaringan Anda sendiri.</div>
+          </div>
+        </div>
+      )}
 
       {channelEntries.length > 0 && (
         <div className="card-soft" style={{ padding: 12, marginBottom: 12 }}>
