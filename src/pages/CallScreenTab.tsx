@@ -1,6 +1,6 @@
 import { useEffect } from 'react';
-import { CheckCheck, CheckCircle2, PhoneOff, Trash2 } from 'lucide-react';
-import { Toggle, EmptyState } from '../components/ui';
+import { CheckCheck, CheckCircle2, PhoneOff, ShieldCheck, Trash2 } from 'lucide-react';
+import { Toggle, EmptyState, PageHeader, Chip } from '../components/ui';
 import { useCallScreen } from '../hooks/useCallScreen';
 import CallBlockStatsCard from '../components/CallBlockStatsCard';
 import CallWhitelistPanel from '../components/CallWhitelistPanel';
@@ -18,155 +18,125 @@ export default function CallScreenTab() {
 
   return (
     <div className="fade-in" style={{ display: 'grid', gap: 16 }}>
-      <div>
-        <h2 style={{ margin: 0, fontSize: 21, fontWeight: 900, color: 'var(--text)' }}>Call Screening Manager</h2>
-        <p style={{ margin: '6px 0 0', fontSize: 13, color: 'var(--muted)', lineHeight: 1.55 }}>
-          Blokir panggilan telepon masuk secara senyap (Silent Block) agar koneksi data 4G/5G tidak terputus saat bermain game atau streaming.
-        </p>
-      </div>
+      <PageHeader
+        icon={<ShieldCheck size={20} />}
+        title="Call Screening Manager"
+        subtitle="Blokir panggilan masuk secara senyap agar koneksi data tetap stabil saat main game, streaming, atau meeting."
+        right={<Chip tone={enabled ? 'var(--good)' : 'var(--muted)'}>{enabled ? 'Aktif' : 'Nonaktif'}</Chip>}
+      />
 
-      {/* System Role status card */}
-      <div
-        className="card"
-        style={{
-          padding: 18,
-          borderColor: roleHeld ? 'var(--border)' : 'var(--bad)',
-          background: roleHeld ? 'var(--surface)' : 'color-mix(in srgb, var(--bad) 8%, var(--surface))',
-        }}
-      >
+      <div className="card" style={{ padding: 18, borderColor: enabled ? 'color-mix(in srgb, var(--accent) 40%, transparent)' : undefined }}>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
-          <div style={{ minWidth: 0 }}>
-            <div style={{ fontSize: 15, fontWeight: 800, color: 'var(--text)' }}>Izin Call Screening</div>
-            <div style={{ fontSize: 12.5, fontWeight: 700, marginTop: 3, color: roleHeld ? 'var(--good)' : 'var(--bad)' }}>
-              {bridge.isNativeAndroid()
-                ? (roleHeld ? 'Sistem mengizinkan penyaringan' : 'Izin Khusus Dibutuhkan')
-                : 'Mode preview web (aktif penuh di Android 10+)'}
+          <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
+            <div style={{ width: 46, height: 46, borderRadius: 14, background: enabled ? 'color-mix(in srgb, var(--accent) 14%, transparent)' : 'var(--surface2)', color: enabled ? 'var(--accent)' : 'var(--muted)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+              <PhoneOff size={22} />
             </div>
-          </div>
-          {roleHeld ? (
-            <CheckCircle2 size={28} color="var(--good)" />
-          ) : (
-            <button
-              className="btn-danger"
-              onClick={() => { bridge.requestCallScreenRole(); setTimeout(refreshLogs, 1200); }}
-              style={{ padding: '10px 16px', fontSize: 13, flexShrink: 0 }}
-            >
-              Izinkan
-            </button>
-          )}
-        </div>
-      </div>
-
-      {/* Toggle & Block Mode card */}
-      <div className="card" style={{ padding: 20 }}>
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
-          <div>
-            <div style={{ fontSize: 15, fontWeight: 800, color: 'var(--text)' }}>Aktifkan Pemblokir Panggilan</div>
-            <div style={{ fontSize: 12, color: 'var(--muted)', marginTop: 3 }}>
-              Intersepsi panggilan secara senyap di latar belakang.
-            </div>
-          </div>
-          <Toggle checked={enabled} onChange={setEnabled} label="Aktifkan Call Blocking" />
-        </div>
-
-        {enabled && (
-          <>
-            <div style={{ height: 1, background: 'var(--border-subtle)', margin: '16px 0' }} />
-            <div style={{ fontSize: 13, fontWeight: 800, color: 'var(--text)', marginBottom: 10 }}>Metode Pemblokiran</div>
-            <div style={{ display: 'grid', gap: 10 }}>
-              {[
-                { id: 0, title: 'Blokir Semua Panggilan', desc: 'Koneksi data 100% aman tidak terganggu sama sekali.' },
-                { id: 1, title: 'Blokir Hanya Nomor Tidak Dikenal/Privat', desc: 'Nomor di kontak Anda tetap bisa berdering.' },
-              ].map((opt) => (
-                <button
-                  key={opt.id}
-                  onClick={() => setMode(opt.id)}
-                  className="card-soft"
-                  style={{
-                    padding: 13,
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: 12,
-                    textAlign: 'left',
-                    borderColor: mode === opt.id ? 'var(--accent)' : 'var(--border-subtle)',
-                  }}
-                >
-                  <div
-                    style={{
-                      width: 20,
-                      height: 20,
-                      borderRadius: '50%',
-                      border: `2px solid ${mode === opt.id ? 'var(--accent)' : 'var(--muted)'}`,
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      flexShrink: 0,
-                    }}
-                  >
-                    {mode === opt.id && <div style={{ width: 10, height: 10, borderRadius: '50%', background: 'var(--accent)' }} />}
-                  </div>
-                  <div>
-                    <div style={{ fontSize: 13.5, fontWeight: 800, color: 'var(--text)' }}>{opt.title}</div>
-                    <div style={{ fontSize: 11.5, color: 'var(--muted)', marginTop: 2 }}>{opt.desc}</div>
-                  </div>
-                </button>
-              ))}
-            </div>
-          </>
-        )}
-      </div>
-
-      {/* History Log Header + List */}
-      <div className="card" style={{ padding: 18 }}>
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 }}>
-          <div style={{ fontSize: 14, fontWeight: 800, color: 'var(--text)' }}>
-            Log Panggilan Terblokir ({logs.length})
-          </div>
-          <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
-            {!bridge.isNativeAndroid() && (
-              <button className="btn-ghost" onClick={addDemo} style={{ padding: '6px 10px', fontSize: 11.5 }}>+ Demo</button>
-            )}
-            {logs.length > 0 && (
-              <button onClick={clearLogs} style={{ fontSize: 12.5, fontWeight: 800, color: 'var(--bad)', display: 'inline-flex', alignItems: 'center', gap: 5 }}>
-                <Trash2 size={14} /> Bersihkan
-              </button>
-            )}
-          </div>
-        </div>
-
-        {logs.length === 0 ? (
-          <div style={{ padding: '28px 12px', textAlign: 'center' }}>
-            <CheckCheck size={42} color="var(--good)" style={{ opacity: 0.6, marginBottom: 8 }} />
-            <EmptyState text="Belum ada panggilan terblokir." />
-          </div>
-        ) : (
-          <div style={{ display: 'grid', gap: 8 }}>
-            {logs.map((l) => (
-              <div key={l.id} className="card-soft" style={{ padding: 12, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0 }}>
-                  <div style={{ width: 34, height: 34, borderRadius: 10, background: 'color-mix(in srgb, var(--bad) 15%, transparent)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
-                    <PhoneOff size={16} color="var(--bad)" />
-                  </div>
-                  <div style={{ minWidth: 0 }}>
-                    <div style={{ fontWeight: 800, fontSize: 13.5, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                      {l.phoneNumber || 'Private Number'}
-                    </div>
-                    <div style={{ fontSize: 11, color: 'var(--muted)', marginTop: 2 }}>
-                      {new Date(l.timestamp).toLocaleString('id-ID')} · {timeAgo(l.timestamp)}
-                    </div>
-                  </div>
-                </div>
-                <span className="chip" style={{ color: 'var(--bad)', borderColor: 'color-mix(in srgb, var(--bad) 40%, transparent)' }}>
-                  {l.rxtype}
-                </span>
+            <div>
+              <div style={{ fontSize: 15, fontWeight: 800, color: 'var(--text)' }}>Status Pemblokiran</div>
+              <div style={{ fontSize: 12.5, color: enabled ? 'var(--accent)' : 'var(--muted)', marginTop: 2 }}>
+                {enabled ? 'Sistem pemblokir AKTIF' : 'Sistem pemblokir NONAKTIF'}
               </div>
-            ))}
+            </div>
           </div>
+          <Toggle checked={enabled} onChange={setEnabled} label="Aktifkan pemblokiran" />
+        </div>
+      </div>
+
+      <div className="card" style={{ padding: 16 }}>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, marginBottom: 10, flexWrap: 'wrap' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+            <CheckCheck size={18} color={roleHeld ? 'var(--good)' : 'var(--muted)'} />
+            <div>
+              <div style={{ fontSize: 14, fontWeight: 800, color: 'var(--text)' }}>Status Izin Aplikasi</div>
+              <div style={{ fontSize: 12, color: 'var(--muted)', marginTop: 2 }}>
+                {roleHeld ? 'Mandala Net adalah Default Call Screening App' : 'Izin Call Screening belum diberikan'}
+              </div>
+            </div>
+          </div>
+          <span className="chip" style={{ color: roleHeld ? 'var(--good)' : 'var(--warn)', borderColor: roleHeld ? 'color-mix(in srgb, var(--good) 40%, transparent)' : 'color-mix(in srgb, var(--warn) 40%, transparent)', background: roleHeld ? 'color-mix(in srgb, var(--good) 10%, transparent)' : 'color-mix(in srgb, var(--warn) 10%, transparent)' }}>
+            {roleHeld ? 'Diberikan' : 'Perlu Izin'}
+          </span>
+        </div>
+        {!roleHeld && (
+          <button className="btn-primary" onClick={() => bridge.requestCallScreenRole()} style={{ width: '100%', height: 44 }}>
+            Minta Izin Sistem
+          </button>
         )}
+      </div>
+
+      <div className="card" style={{ padding: 18 }}>
+        <div style={{ fontSize: 15, fontWeight: 800, color: 'var(--text)', marginBottom: 6 }}>Mode Pemblokiran</div>
+        <div style={{ fontSize: 12.5, color: 'var(--muted)', marginBottom: 14, lineHeight: 1.6 }}>
+          Pilih mode yang dipakai saat pemblokiran aktif. Panggilan masuk akan ditolak otomatis tanpa membunyikan HP.
+        </div>
+        <div style={{ display: 'grid', gap: 10 }}>
+          {[
+            { id: 0, label: 'Blokir Semua Panggilan', desc: 'Semua panggilan masuk akan ditolak secara otomatis saat fitur aktif.' },
+            { id: 1, label: 'Blokir Nomor Tidak Dikenal / Private', desc: 'Hanya nomor tanpa identitas (private/unknown) yang ditolak.' },
+          ].map((opt) => (
+            <label key={opt.id} style={{ display: 'flex', alignItems: 'flex-start', gap: 12, cursor: 'pointer', padding: '12px 12px', borderRadius: 12, background: mode === opt.id ? 'color-mix(in srgb, var(--accent) 10%, transparent)' : 'transparent', border: `1px solid ${mode === opt.id ? 'color-mix(in srgb, var(--accent) 35%, transparent)' : 'var(--border-subtle)'}` }}>
+              <span style={{ width: 20, height: 20, borderRadius: '50%', border: `2px solid ${mode === opt.id ? 'var(--accent)' : 'var(--muted2)'}`, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0, marginTop: 2 }}>
+                {mode === opt.id && <span style={{ width: 10, height: 10, borderRadius: '50%', background: 'var(--accent)' }} />}
+              </span>
+              <input type="radio" name="call-mode" checked={mode === opt.id} onChange={() => setMode(opt.id)} style={{ display: 'none' }} />
+              <span>
+                <div style={{ fontSize: 13.5, fontWeight: 700, color: mode === opt.id ? 'var(--text)' : 'var(--muted)' }}>{opt.label}</div>
+                <div style={{ fontSize: 11.5, color: 'var(--muted2)', marginTop: 4, lineHeight: 1.5 }}>{opt.desc}</div>
+              </span>
+            </label>
+          ))}
+        </div>
       </div>
 
       <CallBlockStatsCard logs={logs} />
       <CallWhitelistPanel />
+
+      <div className="card" style={{ padding: 18 }}>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, marginBottom: 12, flexWrap: 'wrap' }}>
+          <div>
+            <div style={{ fontSize: 15, fontWeight: 800, color: 'var(--text)' }}>Riwayat Panggilan Diblokir</div>
+            <div style={{ fontSize: 12, color: 'var(--muted)', marginTop: 2 }}>Nomor yang berhasil ditolak oleh sistem</div>
+          </div>
+          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+            {!bridge.isNativeAndroid() && (
+              <button className="btn-ghost" onClick={addDemo} style={{ padding: '7px 10px', fontSize: 12 }}>+ Demo</button>
+            )}
+            <button className="btn-ghost" onClick={clearLogs} style={{ padding: '7px 10px', display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+              <Trash2 size={14} /> Hapus
+            </button>
+          </div>
+        </div>
+
+        {logs.length === 0 ? (
+          <EmptyState text="Belum ada panggilan yang diblokir. Log akan muncul otomatis di sini." icon={<PhoneOff size={18} />} />
+        ) : (
+          <div style={{ display: 'grid', gap: 8 }}>
+            {logs.map((c) => (
+              <div key={c.id} className="row-divider" style={{ alignItems: 'flex-start' }}>
+                <div style={{ display: 'flex', alignItems: 'flex-start', gap: 10 }}>
+                  <PhoneOff size={16} color="var(--bad)" style={{ marginTop: 2, flexShrink: 0 }} />
+                  <div>
+                    <div style={{ fontSize: 14, fontWeight: 700, color: 'var(--text)' }}>{c.phoneNumber || 'Private Number'}</div>
+                    <div style={{ fontSize: 12, color: 'var(--muted)', marginTop: 3 }}>
+                      {c.rxtype || 'Blocked'} • Ditolak oleh sistem
+                    </div>
+                  </div>
+                </div>
+                <div style={{ fontSize: 11.5, color: 'var(--muted2)', whiteSpace: 'nowrap' }}>{timeAgo(c.timestamp)}</div>
+              </div>
+            ))}
+          </div>
+        )}
+
+        <div className="note-box" style={{ marginTop: 14 }}>
+          <div style={{ display: 'flex', gap: 8, alignItems: 'flex-start' }}>
+            <CheckCircle2 size={16} style={{ flexShrink: 0, marginTop: 1 }} />
+            <div>
+              <b>Catatan Penting:</b> Agar fitur ini bekerja maksimal di background, pastikan Mandala Net memiliki izin "Tampilkan di atas aplikasi lain" dan tidak dibatasi oleh penghemat baterai.
+            </div>
+          </div>
+        </div>
+      </div>
     </div>
   );
 }

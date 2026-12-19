@@ -3,7 +3,7 @@ import { CellTowerIcon } from './_CellIcon';
 import { Info, Radio, RefreshCw, Shield, Signal, Smartphone, Wifi, Gauge, Zap } from 'lucide-react';
 import type { SignalInfo, TabId } from '../types';
 import { dbmToPercent } from '../lib/format';
-import { SectionCard, Row, Chip, EmptyState } from '../components/ui';
+import { SectionCard, Row, Chip, EmptyState, PageHeader } from '../components/ui';
 import WifiAnalyzerCard from '../components/WifiAnalyzerCard';
 import LocationMapCard from '../components/LocationMapCard';
 import SignalStatsBanner from '../components/SignalStatsBanner';
@@ -176,6 +176,12 @@ export default function DashboardTab({ signal: s, onNavigate, onInfoClick }: Pro
 
   return (
     <div className="fade-in" style={{ display: 'grid', gap: 16 }}>
+      <PageHeader
+        icon={<Signal size={20} />}
+        title="Dashboard Sinyal"
+        subtitle="Pantau sinyal seluler & Wi-Fi real-time, lalu akses cepat ke fitur penting Mandala Net."
+        right={<Chip tone={s.dbm > -95 ? 'var(--good)' : 'var(--warn)'}>{s.networkType || 'N/A'}</Chip>}
+      />
       {/* Kotlin-style horizontal pill navigation */}
       <div style={{ display: 'flex', gap: 8, overflowX: 'auto', paddingBottom: 2 }}>
         {pills.map((p) => (

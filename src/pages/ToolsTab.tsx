@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { BookOpen, Globe, Network, RadioTower, Search, Server, Settings } from 'lucide-react';
-import { SectionCard, Metric, EmptyState, InfoNote } from '../components/ui';
+import { SectionCard, Metric, EmptyState, InfoNote, PageHeader } from '../components/ui';
 import CustomSelect from '../components/CustomSelect';
 import PingPanel from '../components/PingPanel';
 import DnsBenchmarkCard from '../components/DnsBenchmarkCard';
@@ -64,10 +64,12 @@ export default function ToolsTab() {
 
   return (
     <div className="fade-in" style={{ display: 'grid', gap: 16 }}>
-      <div className="card" style={{ padding: 16 }}>
-        <div style={{ fontSize: 16, fontWeight: 900, color: 'var(--text)', marginBottom: 10 }}>
-          Network Engineering Suite
-        </div>
+      <PageHeader
+        icon={<Globe size={20} />}
+        title="Network Engineering Suite"
+        subtitle="Kumpulan tools diagnostik jaringan, kalkulator, referensi teknis, dan audit sistem dalam satu menu."
+      />
+      <div className="card" style={{ padding: 14 }}>
         <div style={{ display: 'flex', gap: 7, overflowX: 'auto', paddingBottom: 2 }}>
           {TOOL_SECTIONS.map((s) => (
             <button key={s.id} onClick={() => setSection(s.id)} className={`pill-tab ${section === s.id ? 'active' : ''}`}>

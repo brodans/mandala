@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
-import { Contact, Eye, Pause, Play, Settings, Square, PhoneCall } from 'lucide-react';
-import { Chip, Metric, InfoNote } from '../components/ui';
+import { Contact, Eye, Pause, Play, RefreshCw, Settings, Square, PhoneCall } from 'lucide-react';
+import { Chip, Metric, InfoNote, PageHeader } from '../components/ui';
 import { useRedialer } from '../hooks/useRedialer';
 import { useRedialPresets } from '../hooks/useRedialPresets';
 import RedialPresetsCard from '../components/RedialPresetsCard';
@@ -23,139 +23,106 @@ export default function RedialerTab() {
       if (picked) setNumber(picked);
     };
     window.addEventListener('mandala-contact-picked', onContact);
-    const id = window.setInterval(() => setHasOverlay(bridge.canDrawOverlays()), 3000);
+    const id = window.setInterval(() => setHasOverlay(bridge.canDrawOverlays()), 1500);
     return () => {
       window.removeEventListener('mandala-contact-picked', onContact);
       window.clearInterval(id);
     };
   }, [setNumber]);
 
-  const statusTone =
-    status === 'CALLING' ? 'var(--accent2)' :
-    status === 'WAITING_TO_REDIAL' ? 'var(--warn)' :
-    status === 'CALL_SUCCESS' ? 'var(--good)' :
-    status === 'PAUSED' ? 'var(--muted)' : 'var(--muted)';
+  const statusLabel: Record<string, string> = {
+    IDLE: 'SIAP',
+    DIALING: 'MEMANGGIL...',
+    RINGING: 'BERDERING...',
+    WAITING: 'MENUNGGU...',
+    CALL_SUCCESS: 'TERSAMBUNG',
+    FAILED: 'GAGAL',
+    STOPPED: 'DIHENTIKAN',
+    MAX_REACHED: 'BATAS TERCAPAI',
+  };
+
+  const statusColor: Record<string, string> = {
+    IDLE: 'var(--muted)',
+    DIALING: 'var(--accent)',
+    RINGING: 'var(--warn)',
+    WAITING: 'var(--muted)',
+    CALL_SUCCESS: 'var(--good)',
+    FAILED: 'var(--bad)',
+    STOPPED: 'var(--muted)',
+    MAX_REACHED: 'var(--warn)',
+  };
 
   return (
     <div className="fade-in" style={{ display: 'grid', gap: 16 }}>
-      <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 10 }}>
-        <div>
-          <h2 style={{ margin: 0, fontSize: 21, fontWeight: 900, color: 'var(--text)' }}>Auto Redialer Pintar</h2>
-          <p style={{ margin: '6px 0 0', fontSize: 13, color: 'var(--muted)' }}>
-            Panggil ulang otomatis saat nomor sibuk dengan layanan foreground &amp; floating overlay.
-          </p>
-        </div>
-        <Chip tone={statusTone}>{status}</Chip>
-      </div>
+      <PageHeader
+        icon={<RefreshCw size={20} />}
+        title="Auto Redialer"
+        subtitle="Panggil nomor berulang kali secara otomatis sampai tersambung, untuk kebutuhan darurat atau nomor sibuk."
+        right={<Chip tone={running ? 'var(--good)' : 'var(--muted)'}>{running ? 'Berjalan' : 'Idle'}</Chip>}
+      />
 
-      {/* Target Configuration */}
-      <div className="card" style={{ padding: 20 }}>
-        <div style={{ fontSize: 14, fontWeight: 800, color: 'var(--text)', marginBottom: 12 }}>Target Panggilan</div>
-        <div style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
-          <input
-            className="input"
-            type="tel"
-            placeholder="Masukkan nomor tujuan"
-            value={number}
-            disabled={running}
-            onChange={(e) => setNumber(e.target.value)}
-            style={{ flex: 1 }}
-          />
-          <button
-            onClick={() => bridge.pickContact()}
-            disabled={running}
-            title="Pilih dari Kontak"
-            style={{
-              width: 50,
-              height: 48,
-              borderRadius: 14,
-              background: 'var(--signal-card-bg)',
-              border: '1px solid var(--signal-card-border)',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              color: 'var(--accent)',
-              flexShrink: 0,
-              opacity: running ? 0.5 : 1,
-            }}
-          >
-            <Contact size={20} />
-          </button>
-        </div>
-      </div>
+      <div className="card" style={{ padding: 18 }}>
+        <div style={{ display: 'grid', gap: 12 }}>
+          <label style={{ display: 'grid', gap: 6 }}>
+            <span style={{ fontSize: 12, fontWeight: 700, color: 'var(--muted)' }}>Nomor Tujuan</span>
+            <input className="input" value={number} onChange={(e) => setNumber(e.target.value)} placeholder="Contoh: 112 atau 0812xxxx" inputMode="tel" />
+          </label>
 
-      {/* Timing Config */}
-      <div className="card" style={{ padding: 20 }}>
-        <div style={{ fontSize: 14, fontWeight: 800, color: 'var(--text)', marginBottom: 12 }}>Konfigurasi Interval</div>
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 10 }}>
-          <label style={{ display: 'grid', gap: 6 }}>
-            <span style={{ fontSize: 11.5, fontWeight: 700, color: 'var(--muted)' }}>Delay (detik)</span>
-            <input className="input" type="number" min={1} max={120} value={delay} disabled={running} onChange={(e) => setDelay(Number(e.target.value || 1))} />
-          </label>
-          <label style={{ display: 'grid', gap: 6 }}>
-            <span style={{ fontSize: 11.5, fontWeight: 700, color: 'var(--muted)' }}>Durasi Ring (d)</span>
-            <input className="input" type="number" min={5} max={120} value={ring} disabled={running} onChange={(e) => setRing(Number(e.target.value || 5))} />
-          </label>
-          <label style={{ display: 'grid', gap: 6 }}>
-            <span style={{ fontSize: 11.5, fontWeight: 700, color: 'var(--muted)' }}>Maks. Retry</span>
-            <input className="input" type="number" min={1} max={9999} value={maxRetries} disabled={running} onChange={(e) => setMaxRetries(Number(e.target.value || 1))} />
-          </label>
-        </div>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0,1fr))', gap: 10 }}>
+            <label style={{ display: 'grid', gap: 6 }}>
+              <span style={{ fontSize: 11.5, fontWeight: 700, color: 'var(--muted)' }}>Jeda (detik)</span>
+              <input className="input" type="number" min={1} max={60} value={delay} onChange={(e) => setDelay(Number(e.target.value || 1))} />
+            </label>
+            <label style={{ display: 'grid', gap: 6 }}>
+              <span style={{ fontSize: 11.5, fontWeight: 700, color: 'var(--muted)' }}>Ring (detik)</span>
+              <input className="input" type="number" min={5} max={120} value={ring} onChange={(e) => setRing(Number(e.target.value || 5))} />
+            </label>
+            <label style={{ display: 'grid', gap: 6 }}>
+              <span style={{ fontSize: 11.5, fontWeight: 700, color: 'var(--muted)' }}>Max Retry</span>
+              <input className="input" type="number" min={1} max={999} value={maxRetries} onChange={(e) => setMaxRetries(Number(e.target.value || 1))} />
+            </label>
+          </div>
 
-        <div style={{ display: 'flex', gap: 10, marginTop: 16, flexWrap: 'wrap' }}>
-          {!running ? (
-            <button className="btn-primary" onClick={start} style={{ flex: 1, minWidth: 160, height: 48, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 8 }}>
-              <PhoneCall size={17} /> Mulai Redial
+          <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+            {!running ? (
+              <button className="btn-primary" onClick={start} style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
+                <Play size={16} /> Mulai Auto Redial
+              </button>
+            ) : (
+              <button className="btn-primary" onClick={handleStop} style={{ display: 'inline-flex', alignItems: 'center', gap: 8, background: 'var(--bad)' }}>
+                <Square size={16} /> Stop
+              </button>
+            )}
+            <button className="btn-ghost" onClick={() => bridge.pickContact()} style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
+              <Contact size={16} /> Kontak
             </button>
-          ) : (
-            <>
-              <button
-                onClick={() => bridge.toggleRedialerPause()}
-                style={{
-                  flex: 1,
-                  minWidth: 120,
-                  height: 48,
-                  borderRadius: 20,
-                  fontWeight: 800,
-                  background: status === 'PAUSED' ? 'var(--good)' : 'var(--warn)',
-                  color: 'var(--on-accent)',
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  gap: 8,
-                }}
-              >
-                {status === 'PAUSED' ? <><Play size={16} /> Lanjut</> : <><Pause size={16} /> Jeda</>}
-              </button>
-              <button className="btn-danger" onClick={handleStop} style={{ flex: 1, minWidth: 120, height: 48, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 8 }}>
-                <Square size={16} /> Hentikan
-              </button>
-            </>
+          </div>
+        </div>
+      </div>
+
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 10 }}>
+        <Metric label="Status" value={<span style={{ fontSize: 14, color: statusColor[status] || 'var(--text)' }}>{statusLabel[status] || status}</span>} sub={running ? 'Sedang berjalan' : 'Standby'} />
+        <Metric label="Percobaan" value={callCount} sub={`Max ${maxRetries}x`} />
+        <Metric label="Countdown" value={`${countdown}s`} sub="Siklus berikutnya" tone="var(--accent)" />
+      </div>
+
+      <div className="card" style={{ padding: 16 }}>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+            <Eye size={18} color={hasOverlay ? 'var(--good)' : 'var(--warn)'} />
+            <div>
+              <div style={{ fontSize: 14, fontWeight: 800, color: 'var(--text)' }}>Izin Overlay (Floating Status)</div>
+              <div style={{ fontSize: 12, color: 'var(--muted)', marginTop: 2 }}>
+                {hasOverlay ? 'Izin overlay aktif. Status redial bisa tampil di atas aplikasi lain.' : 'Izin overlay belum aktif. Aktifkan agar status panggilan terlihat saat aplikasi di background.'}
+              </div>
+            </div>
+          </div>
+          {!hasOverlay && (
+            <button className="btn-ghost" onClick={() => bridge.openOverlaySettings()} style={{ display: 'inline-flex', alignItems: 'center', gap: 8, padding: '8px 10px' }}>
+              <Settings size={14} /> Buka Izin
+            </button>
           )}
         </div>
-
-        <div style={{ display: 'flex', gap: 8, marginTop: 12, flexWrap: 'wrap' }}>
-          <button className="btn-ghost" onClick={() => bridge.openOverlaySettings()} style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 12.5, borderColor: !hasOverlay ? 'var(--warn)' : undefined }}>
-            <Eye size={15} /> Izin Overlay {!hasOverlay && '(Perlu)'}
-          </button>
-          <button className="btn-ghost" onClick={() => bridge.openAppSettings()} style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 12.5 }}>
-            <Settings size={15} /> Pengaturan Aplikasi
-          </button>
-        </div>
-      </div>
-
-      {/* Session Status */}
-      <div className="card" style={{ padding: 20 }}>
-        <div style={{ fontSize: 14, fontWeight: 800, color: 'var(--text)', marginBottom: 12 }}>Status Sesi</div>
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 10 }}>
-          <Metric label="Status" value={<span style={{ fontSize: 16 }}>{status}</span>} sub={running ? 'Sesi berjalan' : 'Tidak aktif'} tone={statusTone} />
-          <Metric label="Percobaan" value={callCount} sub={`Maks ${maxRetries}x`} />
-          <Metric label="Countdown" value={`${countdown}s`} sub="Menuju redial berikutnya" />
-          <Metric label="Target" value={<span style={{ fontSize: 15, wordBreak: 'break-all' }}>{number || '-'}</span>} sub={`Delay ${delay}s · Ring ${ring}s`} />
-        </div>
-        <InfoNote>
-          Di Android, Auto Redialer membutuhkan izin <b>CALL_PHONE</b>, <b>READ_PHONE_STATE</b>, <b>ANSWER_PHONE_CALLS</b>, dan <b>Overlay</b> untuk widget kontrol mengambang.
-        </InfoNote>
       </div>
 
       <RedialPresetsCard
@@ -164,16 +131,15 @@ export default function RedialerTab() {
         currentDelay={delay}
         currentRing={ring}
         currentMax={maxRetries}
-        onApply={(p) => {
-          if (p.number) setNumber(p.number);
-          setDelay(p.delay);
-          setRing(p.ring);
-          setMaxRetries(p.maxRetries);
-        }}
         onAdd={addPreset}
+        onApply={(p) => { setNumber(p.number); setDelay(p.delay); setRing(p.ring); setMaxRetries(p.maxRetries); }}
         onRemove={removePreset}
       />
       <RedialSessionLogCard logs={sessionLogs} onClear={clearSessions} />
+
+      <InfoNote>
+        <b>Catatan:</b> Fitur auto-redial melakukan panggilan telepon nyata di Android. Gunakan secara bertanggung jawab dan pastikan nomor tujuan benar. Di mode web/demo, aksi panggilan disimulasikan.
+      </InfoNote>
     </div>
   );
 }

@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Activity, Battery, Cpu, HardDrive, RefreshCw, Smartphone, Thermometer, Wifi } from 'lucide-react';
-import { SectionCard, Row, EmptyState } from '../components/ui';
+import { SectionCard, Row, EmptyState, PageHeader } from '../components/ui';
 import DeviceHealthCard from '../components/DeviceHealthCard';
 import { useDeviceInfo } from '../hooks/useDeviceInfo';
 
@@ -22,13 +22,13 @@ export default function DeviceTab() {
 
   return (
     <div className="fade-in" style={{ display: 'grid', gap: 16 }}>
-      <div className="card" style={{ padding: 16 }}>
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 }}>
-          <div style={{ fontSize: 16, fontWeight: 900, color: 'var(--text)' }}>Hardware &amp; Device Info</div>
-          <button className="btn-ghost" onClick={load} style={{ padding: '7px 10px' }} title="Refresh">
-            <RefreshCw size={14} />
-          </button>
-        </div>
+      <PageHeader
+        icon={<Cpu size={20} />}
+        title="Hardware &amp; Device Info"
+        subtitle="Informasi perangkat, sistem, baterai, thermal, sensor, dan jaringan secara detail."
+        right={<button className="btn-ghost" onClick={load} style={{ padding: '8px 10px', display:'inline-flex', alignItems:'center', gap: 6 }}><RefreshCw size={14} /> Refresh</button>}
+      />
+      <div className="card" style={{ padding: 14 }}>
         <div style={{ display: 'flex', gap: 7, overflowX: 'auto', paddingBottom: 2 }}>
           {subTabs.map((t) => (
             <button key={t.id} onClick={() => setTab(t.id)} className={`pill-tab ${tab === t.id ? 'active' : ''}`}>

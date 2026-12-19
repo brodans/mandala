@@ -1,5 +1,5 @@
-import { History, Info, Trash2 } from 'lucide-react';
-import { SectionCard } from '../components/ui';
+import { Gauge, History, Info, Trash2 } from 'lucide-react';
+import { SectionCard, PageHeader, Chip } from '../components/ui';
 import SpeedResultCards from '../components/SpeedResultCards';
 import SpeedControlCard from '../components/SpeedControlCard';
 import SpeedHistoryList from '../components/SpeedHistoryList';
@@ -23,24 +23,12 @@ export default function SpeedTestTab() {
 
   return (
     <div className="fade-in" style={{ display: 'grid', gap: 16 }}>
-      <div>
-        <h2 style={{ margin: 0, fontSize: 21, fontWeight: 900, color: 'var(--text)' }}>Penguji Kecepatan Real-time</h2>
-        <p style={{ margin: '6px 0 0', fontSize: 13, color: 'var(--muted)' }}>
-          Uji kecepatan download, upload, ping, jitter, dan packet loss secara presisi pada server berkecepatan tinggi.
-        </p>
-      </div>
-
-      <SpeedControlCard
-        state={state}
-        serverId={serverId}
-        setServerId={setServerId}
-        servers={servers}
-        running={running}
-        onStart={start}
-        onStop={stop}
-        phaseLabel={phaseLabel}
+      <PageHeader
+        icon={<Gauge size={20} />}
+        title="Penguji Kecepatan Real-time"
+        subtitle="Uji kecepatan download, upload, ping, jitter, dan packet loss secara presisi."
+        right={<Chip tone={running ? 'var(--good)' : 'var(--muted)'}>{phaseLabel[state.phase]}</Chip>}
       />
-
       <SpeedResultCards state={{ ...state, serverName: state.serverName || server.name }} />
 
       <ActivitySuitabilityCard dlMbps={state.downloadMbps} ulMbps={state.uploadMbps} pingMs={state.pingMs} />
