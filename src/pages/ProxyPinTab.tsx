@@ -3,6 +3,30 @@ import { ArrowLeftRight, Binary, Braces, Clock, Copy, Download, Globe2, Hash, Hi
 import { PageHeader, SectionCard, InfoNote, Chip } from '../components/ui';
 import CustomSelect from '../components/CustomSelect';
 import { showAlert } from '../lib/uiDialog';
+import {
+  b64Decode,
+  b64Encode,
+  buildCurl,
+  buildFetch,
+  convertTimestamp,
+  copyText,
+  decodeJwt,
+  digestHex,
+  formatJson,
+  fromHex,
+  parseCurl,
+  parseHeadersJson,
+  parseUrlDetails,
+  proxyEnvExports,
+  simpleDiff,
+  testRegex,
+  toHex,
+  urlDecode,
+  urlEncode,
+  uuidv4,
+  type HashAlgo,
+  type ProxyHistoryItem,
+} from '../lib/proxyTools';
 
 type ToolId = 'proxy' | 'request' | 'history' | 'favorites' | 'rules' | 'encode' | 'hash' | 'timestamp' | 'json' | 'regex' | 'diff' | 'url' | 'jwt' | 'ws' | 'net';
 const toolTabs: { id: ToolId; label: string }[] = [
@@ -25,22 +49,16 @@ const toolTabs: { id: ToolId; label: string }[] = [
 
 function useLocal<T>(key: string, initial: T) {
   const [v, setV] = useState<T>(() => {
-    try { const r = localStorage.getItem(key); return r ? { ...(initial as any), ...JSON.parse(r) } : initial; } catch { return initial; }
+    try {
+      const r = localStorage.getItem(key);
+      return r ? { ...(initial as any), ...JSON.parse(r) } : initial;
+    } catch {
+      return initial;
+    }
   });
   useEffect(() => { try { localStorage.setItem(key, JSON.stringify(v)); } catch {} }, [key, v]);
   return [v, setV] as const;
 }
-
-function copyText(text: string) { navigator.clipboard?.writeText(text).catch(() => {}); }
-function b64Encode(s: string) { try { return btoa(unescape(encodeURIComponent(s))); } catch { return 'Error: input tidak valid untuk Base64'; } }
-function b64Decode(s: string) { try { return decodeURIComponent(escape(atob(s.replace(/-/g,'+').replace(/_/g,'/')))); } catch { return 'Error: Base64 tidak valid'; } }
-function toHex(s: string) { return Array.from(new TextEncoder().encode(s)).map(b => b.toString(16).padStart(2,'0')).join(' '); }
-function fromHex(s: string) { try { const clean = s.replace(/[^0-9a-fA-F]/g,''); if (clean.length % 2 !== 0) return 'Error: hex tidak valid'; const bytes = new Uint8Array(clean.match(/.{1,2}/g)!.map(x => parseInt(x,16))); return new TextDecoder().decode(bytes); } catch { return 'Error: hex tidak valid'; } }
-async function digest(algo: 'SHA-1'|'SHA-256'|'SHA-384'|'SHA-512', text: string) { const buf = await crypto.subtle.digest(algo, new TextEncoder().encode(text)); return Array.from(new Uint8Array(buf)).map(b=>b.toString(16).padStart(2,'0')).join(''); }
-function simpleDiff(a: string, b: string) { const al=a.split('\n'); const bl=b.split('\n'); const max=Math.max(al.length,bl.length); const out:{t:'same'|'add'|'del'; l:string}[]=[]; for(let i=0;i<max;i++){ const x=al[i], y=bl[i]; if(x===y) out.push({t:'same',l:x??''}); else if(x===undefined) out.push({t:'add',l:y??''}); else if(y===undefined) out.push({t:'del',l:x??''}); else { out.push({t:'del',l:x}); out.push({t:'add',l:y}); } } return out; }
-function uuidv4() { return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, c => { const r = Math.random()*16|0; const v = c==='x'?r:(r&0x3|0x8); return v.toString(16); }); }
-
-type HistItem = { id:string; ts:number; method:string; url:string; status:string; ms:number; headers:string; body:string; reqHeaders:string; reqBody:string };
 
 export default function ProxyPinTab() {
   const [tool, setTool] = useState<ToolId>('proxy');
@@ -48,14 +66,14 @@ export default function ProxyPinTab() {
   const [req, setReq] = useLocal('mandala_proxy_req', { method:'GET', url:'https://httpbin.org/get', headers:'{\n  "Accept": "application/json"\n}', body:'' });
   const [resp, setResp] = useState<{status:string; time:number; headers:string; body:string}>({status:'-', time:0, headers:'', body:''});
   const [loadingReq, setLoadingReq] = useState(false);
-  const [history, setHistory] = useLocal<HistItem[]>('mandala_proxy_history', [] as any);
+  const [history, setHistory] = useLocal<ProxyHistoryItem[]>('mandala_proxy_history', [] as any);
   const [savedReqs, setSavedReqs] = useLocal<any[]>('mandala_proxy_saved', [] as any);
   const [favorites, setFavorites] = useLocal<any[]>('mandala_proxy_favs', [] as any);
   const [rules, setRules] = useLocal<any[]>('mandala_proxy_rules', [] as any);
   const [filter, setFilter] = useState('');
 
   const [encIn, setEncIn] = useState(''); const [encOut, setEncOut] = useState('');
-  const [hashIn, setHashIn] = useState(''); const [hashAlgo, setHashAlgo] = useState<'SHA-1'|'SHA-256'|'SHA-384'|'SHA-512'>('SHA-256'); const [hashOut, setHashOut] = useState('');
+  const [hashIn, setHashIn] = useState(''); const [hashAlgo, setHashAlgo] = useState<HashAlgo>('SHA-256'); const [hashOut, setHashOut] = useState('');
   const [tsIn, setTsIn] = useState(String(Math.floor(Date.now()/1000))); const [tsOut, setTsOut] = useState('');
   const [jsonIn, setJsonIn] = useState('{"hello":"mandala","ok":true}'); const [jsonOut, setJsonOut] = useState('');
   const [regexPattern, setRegexPattern] = useState('(\\d+)'); const [regexFlags, setRegexFlags] = useState('g'); const [regexText, setRegexText] = useState('ID 12345 dan 67890'); const [regexOut, setRegexOut] = useState('');
@@ -77,8 +95,7 @@ export default function ProxyPinTab() {
     setLoadingReq(true);
     const t0 = performance.now();
     try {
-      let headers: Record<string,string> = {};
-      try { headers = req.headers.trim() ? JSON.parse(req.headers) : {}; } catch { throw new Error('Headers harus JSON object yang valid'); }
+      const headers = parseHeadersJson(req.headers);
       const init: RequestInit = { method: req.method, headers };
       if (!['GET','HEAD'].includes(req.method)) init.body = req.body;
       const r = await fetch(req.url, init);
@@ -95,28 +112,13 @@ export default function ProxyPinTab() {
     } finally { setLoadingReq(false); }
   };
 
-  const doHash = async () => { try { setHashOut(await digest(hashAlgo, hashIn)); } catch (e:any) { setHashOut('Error: ' + (e?.message||e)); } };
-  const doTs = () => { const raw = tsIn.trim(); if (!raw) return setTsOut(''); const n = Number(raw); if (!Number.isFinite(n)) return setTsOut('Input tidak valid'); const ms = raw.length <= 10 ? n * 1000 : n; const d = new Date(ms); setTsOut(`ISO: ${d.toISOString()}\nLocal: ${d.toLocaleString()}\nUnix (s): ${Math.floor(d.getTime()/1000)}\nUnix (ms): ${d.getTime()}`); };
-  const doJson = () => { try { setJsonOut(JSON.stringify(JSON.parse(jsonIn), null, 2)); } catch (e:any) { setJsonOut('JSON tidak valid: ' + (e?.message||e)); } };
-  const doRegex = () => { try { const re = new RegExp(regexPattern, regexFlags); const matches: string[] = []; if (re.global) { let m: RegExpExecArray | null; while ((m = re.exec(regexText)) !== null) { matches.push(JSON.stringify(m)); if (m[0] === '') re.lastIndex++; } } else { const m = regexText.match(re); if (m) matches.push(JSON.stringify(m)); } setRegexOut(matches.length ? matches.join('\n') : '(tidak ada match)'); } catch (e:any) { setRegexOut('Regex error: ' + (e?.message||e)); } };
-  const doUrl = () => {
-    try {
-      const u = new URL(urlIn);
-      const params: string[] = [];
-      u.searchParams.forEach((v,k)=>params.push(`${k} = ${v}`));
-      setUrlOut([`origin: ${u.origin}`,`protocol: ${u.protocol}`,`host: ${u.host}`,`pathname: ${u.pathname}`,`hash: ${u.hash}`,`search: ${u.search}`,'', 'Query Params:', ...(params.length?params:['(none)'])].join('\n'));
-    } catch (e:any) { setUrlOut('URL tidak valid: ' + (e?.message||e)); }
-  };
-  const doJwt = () => {
-    try {
-      const parts = jwtIn.trim().split('.');
-      if (parts.length < 2) throw new Error('Format JWT tidak valid');
-      const decode = (p:string) => JSON.parse(b64Decode(p.replace(/-/g,'+').replace(/_/g,'/')) || '{}');
-      const header = decode(parts[0]);
-      const payload = decode(parts[1]);
-      setJwtOut(JSON.stringify({ header, payload, signature: parts[2] || '' }, null, 2));
-    } catch (e:any) { setJwtOut('JWT decode error: ' + (e?.message||e)); }
-  };
+  const doHash = async () => { try { setHashOut(await digestHex(hashAlgo, hashIn)); } catch (e:any) { setHashOut('Error: ' + (e?.message||e)); } };
+  const doTs = () => setTsOut(convertTimestamp(tsIn));
+  const doJson = () => setJsonOut(formatJson(jsonIn));
+  const doRegex = () => setRegexOut(testRegex(regexPattern, regexFlags, regexText));
+  const doUrl = () => setUrlOut(parseUrlDetails(urlIn));
+  const doJwt = () => setJwtOut(decodeJwt(jwtIn));
+
   const exportHistory = () => {
     const blob = new Blob([JSON.stringify(history, null, 2)], { type: 'application/json' });
     const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `mandala-proxy-history-${Date.now()}.json`; a.click(); URL.revokeObjectURL(a.href);
@@ -196,7 +198,7 @@ export default function ProxyPinTab() {
             <div style={{ display:'flex', gap: 8, flexWrap:'wrap' }}>
               <button className={proxy.enabled ? 'btn-danger' : 'btn-primary'} onClick={()=>setProxy(p=>({...p, enabled:!p.enabled}))}>{proxy.enabled ? 'Nonaktifkan' : 'Aktifkan / Simpan'}</button>
               <button className="btn-ghost" onClick={()=>copyText(`${proxy.host}:${proxy.port}`)}>Copy Host:Port</button>
-              <button className="btn-ghost" onClick={()=>copyText(`export HTTP_PROXY=http://${proxy.host}:${proxy.port}\nexport HTTPS_PROXY=http://${proxy.host}:${proxy.port}`)}>Copy Env</button>
+              <button className="btn-ghost" onClick={()=>copyText(proxyEnvExports(proxy.host, Number(proxy.port), proxy.type))}>Copy Env</button>
             </div>
             <InfoNote>Config proxy disimpan lokal. Untuk capture HTTPS/MITM penuh seperti ProxyPin native, perlu engine proxy native terpisah; toolbox ini fokus pada utilitas network/debug yang stabil di Mandala.</InfoNote>
           </div>
@@ -226,15 +228,22 @@ export default function ProxyPinTab() {
                 <button className="btn-ghost" onClick={()=>copyText(resp.body)} style={{ padding:'8px 10px', display:'inline-flex', alignItems:'center', gap: 6 }}><Copy size={14}/> Copy Body</button>
                 <button className="btn-ghost" onClick={()=>{ try { setResp(r=>({...r, body: JSON.stringify(JSON.parse(r.body), null, 2)})); } catch { showAlert('Response body bukan JSON valid.', { title:'Format JSON' }); } }} style={{ padding:'8px 10px', display:'inline-flex', alignItems:'center', gap: 6 }}>Format JSON</button>
                 <button className="btn-ghost" onClick={()=>copyText(resp.headers)} style={{ padding:'8px 10px', display:'inline-flex', alignItems:'center', gap: 6 }}><Copy size={14}/> Copy Headers</button>
-                <button className="btn-ghost" onClick={()=>copyText(`curl -X ${req.method} '${req.url}'`)} style={{ padding:'8px 10px', display:'inline-flex', alignItems:'center', gap: 6 }}><Copy size={14}/> Copy cURL (simple)</button>
+                <button className="btn-ghost" onClick={()=>copyText(buildCurl(req))} style={{ padding:'8px 10px', display:'inline-flex', alignItems:'center', gap: 6 }}><Copy size={14}/> Copy cURL</button>
+                <button className="btn-ghost" onClick={()=>copyText(buildFetch(req))} style={{ padding:'8px 10px', display:'inline-flex', alignItems:'center', gap: 6 }}><Copy size={14}/> Copy Fetch</button>
               <button className="btn-ghost" onClick={()=>{ const name = prompt('Nama request:') || `${req.method} ${req.url}`; setSavedReqs((p:any[])=>[{id:String(Date.now()),name,method:req.method,url:req.url,headers:req.headers,body:req.body},...(p||[])].slice(0,100)); }} style={{ padding:'8px 10px', display:'inline-flex', alignItems:'center', gap: 6 }}>Simpan Request</button>
-              <button className="btn-ghost" onClick={async ()=>{ const t = prompt('Tempel perintah cURL:'); if(!t) return; const m = t.match(/https?:\/\/[^\s'"]+/)?.[0]||''; const method = (t.match(/-X\s+([A-Z]+)/i)?.[1] || (t.includes('--data')||t.includes(' -d ')?'POST':'GET')).toUpperCase(); const headers: Record<string,string> = {}; const hr = /(?:-H|--header)\s+['"]([^'"]+)['"]/g; let mm: RegExpExecArray|null; while((mm=hr.exec(t))!==null){ const idx=mm[1].indexOf(':'); if(idx>0) headers[mm[1].slice(0,idx).trim()]=mm[1].slice(idx+1).trim(); } const body = t.match(/(?:--data(?:-raw)?|-d)\s+['"]([\s\S]*?)['"]/)?.[1] || ''; setReq(r=>({...r, method, url:m||r.url, headers: Object.keys(headers).length?JSON.stringify(headers,null,2):r.headers, body: body || r.body })); }} style={{ padding:'8px 10px', display:'inline-flex', alignItems:'center', gap: 6 }}>Import cURL</button>
+              <button className="btn-ghost" onClick={()=>{ const t = prompt('Tempel perintah cURL:'); if(!t) return; const parsed = parseCurl(t); setReq(r=>({...r, method: parsed.method || r.method, url: parsed.url || r.url, headers: parsed.headers || r.headers, body: parsed.body || r.body })); }} style={{ padding:'8px 10px', display:'inline-flex', alignItems:'center', gap: 6 }}>Import cURL</button>
               </div>
             </div>
           </div>
           {savedReqs.length > 0 && (
             <div className="card-soft" style={{ padding: 10, display:'grid', gap: 8 }}>
-              <div style={{ fontSize:12, fontWeight:800, color:'var(--text)' }}>Saved Requests</div>
+              <div style={{ display:'flex', justifyContent:'space-between', gap:8, alignItems:'center', flexWrap:'wrap' }}>
+                <div style={{ fontSize:12, fontWeight:800, color:'var(--text)' }}>Saved Requests ({savedReqs.length})</div>
+                <div style={{ display:'flex', gap:6, flexWrap:'wrap' }}>
+                  <button className="btn-ghost" style={{ padding:'5px 8px', fontSize:11 }} onClick={()=>{ const blob = new Blob([JSON.stringify(savedReqs, null, 2)], { type:'application/json' }); const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download=`mandala-proxy-saved-${Date.now()}.json`; a.click(); URL.revokeObjectURL(a.href); }}>Export</button>
+                  <button className="btn-ghost" style={{ padding:'5px 8px', fontSize:11 }} onClick={()=>{ const inp=document.createElement('input'); inp.type='file'; inp.accept='application/json'; inp.onchange=async()=>{ const f=inp.files?.[0]; if(!f) return; try { const arr=JSON.parse(await f.text()); if(!Array.isArray(arr)) throw new Error('Format harus array'); setSavedReqs((p:any[])=>[...arr, ...(p||[])].slice(0,200)); showAlert(`${arr.length} request diimpor.`, { title:'Import Saved' }); } catch(e:any){ showAlert('Import gagal: '+(e?.message||e), { title:'Import Saved' }); } }; inp.click(); }}>Import</button>
+                </div>
+              </div>
               {savedReqs.slice(0,20).map((it:any)=>(
                 <div key={it.id} style={{ display:'flex', gap:8, alignItems:'center', justifyContent:'space-between', flexWrap:'wrap' }}>
                   <button className="btn-ghost" style={{ padding:'6px 8px', fontSize:11 }} onClick={()=>setReq({method:it.method,url:it.url,headers:it.headers||'{}',body:it.body||''})}>{it.name}</button>
@@ -332,8 +341,8 @@ export default function ProxyPinTab() {
             <div style={{ display:'flex', gap: 8, flexWrap:'wrap' }}>
               <button className="btn-ghost" onClick={()=>setEncOut(b64Encode(encIn))}>Base64 Encode</button>
               <button className="btn-ghost" onClick={()=>setEncOut(b64Decode(encIn))}>Base64 Decode</button>
-              <button className="btn-ghost" onClick={()=>setEncOut(encodeURIComponent(encIn))}>URL Encode</button>
-              <button className="btn-ghost" onClick={()=>{ try{ setEncOut(decodeURIComponent(encIn)); } catch { setEncOut('Error: URL decode gagal'); } }}>URL Decode</button>
+              <button className="btn-ghost" onClick={()=>setEncOut(urlEncode(encIn))}>URL Encode</button>
+              <button className="btn-ghost" onClick={()=>setEncOut(urlDecode(encIn))}>URL Decode</button>
               <button className="btn-ghost" onClick={()=>setEncOut(toHex(encIn))}>To Hex</button>
               <button className="btn-ghost" onClick={()=>setEncOut(fromHex(encIn))}>From Hex</button>
             </div>
