@@ -58,6 +58,11 @@ declare global {
       isMockLocationRunning?: () => boolean;
       getMockLocationStatus?: () => string;
       setMockRoute?: (routeJson: string, speedKmh: number, loop: boolean) => void;
+      // VPN
+      vpnConnect?: (configJson: string) => void;
+      vpnDisconnect?: () => void;
+      vpnGetStatus?: () => string;
+      vpnImportConfig?: (name: string, config: string) => string;
       openMockLocationSettings?: () => void;
     };
     __MANDALA_NATIVE__?: boolean;
@@ -306,3 +311,36 @@ export function openMockLocationSettingsNative(): boolean {
   return false;
 }
 
+
+// ─── VPN ───────────────────────────────────────────────
+export interface VpnNativeStatus {
+  running: boolean;
+  state: 'disconnected' | 'connecting' | 'connected' | 'error';
+  profileName: string;
+  server: string;
+  startedAt: number;
+  rxBytes: number;
+  txBytes: number;
+  durationSec: number;
+  message: string;
+}
+
+const defaultVpnStatus: VpnNativeStatus = {
+  running: false, state: 'disconnected', profileName: '', server: '', startedAt: 0, rxBytes: 0, txBytes: 0, durationSec: 0, message: 'VPN belum terhubung.'
+};
+
+export function vpnConnect(config: { name: string; server: string; port: number; proto: 'udp' | 'tcp'; username?: string; password?: string; config?: string }) {
+  if (hasAndroid() && window.AndroidMandala?.vpnConnect) return window.AndroidMandala.vpnConnect(JSON.stringify(config));
+  showAlert('VPN native hanya tersedia di build Android Mandala Net. Profil tetap bisa disimpan dan dikelola di mode ini.', { title: 'Mode Demo VPN' });
+}
+
+export function vpnDisconnect() {
+  if (hasAndroid() && window.AndroidMandala?.vpnDisconnect) return window.AndroidMandala.vpnDisconnect();
+}
+
+export function vpnGetStatus(): VpnNativeStatus {
+  if (hasAndroid() && window.AndroidMandala?.vpnGetStatus) {
+    try { return { ...defaultVpnStatus, ...JSON.parse(window.AndroidMandala.vpnGetStatus()) }; } catch {}
+  }
+  return defaultVpnStatus;
+}

@@ -186,6 +186,19 @@ if (existsSync(manifestPath)) {
                 android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
                 android:value="mock_location_spoofing_for_testing" />
         </service>
+
+        <service
+            android:name=".service.MandalaVpnService"
+            android:permission="android.permission.BIND_VPN_SERVICE"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <intent-filter>
+                <action android:name="android.net.VpnService" />
+            </intent-filter>
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="vpn_profile_connection_manager" />
+        </service>
     </application>`;
     manifest = manifest.replace(/<\/application>/, extra);
   }
@@ -295,6 +308,28 @@ if (existsSync(mainKt)) {
       if (resultCode == RESULT_OK) {
         try { FirewallVpnService.startService(this) } catch (_: Exception) {}
       }
+      mandalaWebView?.post {
+        val ok = resultCode == RESULT_OK
+        mandalaWebView?.evaluateJavascript("window.dispatchEvent(new CustomEvent('mandala-vpn-result',{detail:$ok}));", null)
+      }
+    } else if (requestCode == 3002) {
+      if (resultCode == RESULT_OK) {
+        try {
+          val cfg = mandalaBridge?.pendingVpnConfigJson
+          if (cfg != null) {
+            val o = org.json.JSONObject(cfg)
+            val intentSvc = Intent(this, com.mandala.net.service.MandalaVpnService::class.java).apply {
+              putExtra(com.mandala.net.service.MandalaVpnService.EXTRA_NAME, o.optString("name", "VPN"))
+              putExtra(com.mandala.net.service.MandalaVpnService.EXTRA_SERVER, o.optString("server", ""))
+              putExtra(com.mandala.net.service.MandalaVpnService.EXTRA_PORT, o.optInt("port", 1194))
+              putExtra(com.mandala.net.service.MandalaVpnService.EXTRA_PROTO, o.optString("proto", "udp"))
+              putExtra(com.mandala.net.service.MandalaVpnService.EXTRA_CONFIG, o.optString("config", ""))
+            }
+            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) startForegroundService(intentSvc) else startService(intentSvc)
+          }
+        } catch (_: Exception) {}
+      }
+      mandalaBridge?.pendingVpnConfigJson = null
       mandalaWebView?.post {
         val ok = resultCode == RESULT_OK
         mandalaWebView?.evaluateJavascript("window.dispatchEvent(new CustomEvent('mandala-vpn-result',{detail:$ok}));", null)

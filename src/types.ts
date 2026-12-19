@@ -1,4 +1,4 @@
-export type TabId = 'signal' | 'force' | 'call' | 'redial' | 'speed' | 'firewall' | 'device' | 'tools' | 'logs';
+export type TabId = 'signal' | 'force' | 'call' | 'redial' | 'speed' | 'vpn' | 'firewall' | 'device' | 'tools' | 'logs';
 
 export interface SignalInfo {
   dbm: number;
@@ -193,3 +193,27 @@ export const defaultSignal: SignalInfo = {
   sim2Carrier: 'No SIM / Inactive', sim2Dbm: -100, sim2NetworkType: 'None', sim2Band: 'N/A', sim2FreqRange: 'N/A', sim2Cid: -1, sim2Pci: -1, sim2Enb: -1, sim2LacTac: -1, sim2Mcc: '000', sim2Mnc: '00', sim2Arfcn: -1,
   isDualSim: false, activeSimSlot: 0, towers: [], cellHistory: [], wifiHistory: [],
 };
+
+export interface VpnProfile {
+  id: string;
+  name: string;
+  server: string;
+  port: number;
+  proto: 'udp' | 'tcp';
+  username?: string;
+  password?: string;
+  config?: string; // raw ovpn/conf
+  createdAt: number;
+}
+
+export interface VpnStatus {
+  running: boolean;
+  state: 'disconnected' | 'connecting' | 'connected' | 'error';
+  profileName: string;
+  server: string;
+  startedAt: number;
+  rxBytes: number;
+  txBytes: number;
+  durationSec: number;
+  message: string;
+}

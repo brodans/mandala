@@ -16,6 +16,8 @@ import android.provider.Settings
 import android.webkit.JavascriptInterface
 import org.json.JSONArray
 import org.json.JSONObject
+import com.mandala.net.service.MandalaVpnService
+import com.mandala.net.service.MandalaVpnState
 
 class MandalaBridge(private val activity: Activity) {
     private val settings = SettingsHelper(activity)
@@ -625,6 +627,66 @@ class MandalaBridge(private val activity: Activity) {
         return try { com.mandala.net.service.MockLocationState.isRunning } catch (_: Exception) { false }
     }
 
+
+    @JavascriptInterface
+    fun vpnConnect(configJson: String) { runUi {
+        try {
+            val o = JSONObject(configJson)
+            val name = o.optString("name", "VPN")
+            val server = o.optString("server", "")
+            val port = o.optInt("port", 1194)
+            val proto = o.optString("proto", "udp")
+            val config = o.optString("config", "")
+            val prepare = android.net.VpnService.prepare(activity)
+            if (prepare != null) {
+                // store pending config in static state; MainActivity/VpnPermissionActivity handles generic firewall only,
+                // so request directly via settings flow: start permission activity by launching prepare intent
+                pendingVpnConfigJson = configJson
+                activity.startActivityForResult(prepare, 3002)
+                return@runUi
+            }
+            val intent = Intent(activity, MandalaVpnService::class.java).apply {
+                putExtra(MandalaVpnService.EXTRA_NAME, name)
+                putExtra(MandalaVpnService.EXTRA_SERVER, server)
+                putExtra(MandalaVpnService.EXTRA_PORT, port)
+                putExtra(MandalaVpnService.EXTRA_PROTO, proto)
+                putExtra(MandalaVpnService.EXTRA_CONFIG, config)
+            }
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) activity.startForegroundService(intent) else activity.startService(intent)
+        } catch (_: Exception) {}
+    } }
+
+    @Volatile
+    @JvmField
+    var pendingVpnConfigJson: String? = null
+
+    @JavascriptInterface
+    fun vpnDisconnect() { runUi {
+        try {
+            val intent = Intent(activity, MandalaVpnService::class.java).apply { action = MandalaVpnService.ACTION_STOP }
+            activity.startService(intent)
+        } catch (_: Exception) {}
+    } }
+
+    @JavascriptInterface
+    fun vpnGetStatus(): String {
+        return try {
+            val o = JSONObject()
+            o.put("running", MandalaVpnState.running)
+            o.put("state", MandalaVpnState.state)
+            o.put("profileName", MandalaVpnState.profileName)
+            o.put("server", MandalaVpnState.server)
+            o.put("startedAt", MandalaVpnState.startedAt)
+            o.put("rxBytes", MandalaVpnState.rxBytes)
+            o.put("txBytes", MandalaVpnState.txBytes)
+            val dur = if (MandalaVpnState.running && MandalaVpnState.startedAt > 0) ((System.currentTimeMillis() - MandalaVpnState.startedAt) / 1000L) else 0L
+            o.put("durationSec", dur)
+            o.put("message", MandalaVpnState.message)
+            o.toString()
+        } catch (_: Exception) {
+            "{\"running\":false,\"state\":\"disconnected\",\"profileName\":\"\",\"server\":\"\",\"startedAt\":0,\"rxBytes\":0,\"txBytes\":0,\"durationSec\":0,\"message\":\"\"}"
+        }
+    }
     @JavascriptInterface
     fun getMockLocationStatus(): String {
         return try {
