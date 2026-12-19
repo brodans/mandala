@@ -185,3 +185,88 @@ export function channelOverlap(aps: ApInput[], band: '2.4' | '5' = '2.4'): { cha
     return { channel: ch, interference, aps: count };
   });
 }
+
+export interface ChannelMeta {
+  band: '2.4' | '5' | '6' | 'unknown';
+  unii?: string;
+  dfs: boolean;
+  maxWidthMhz: number;
+  nonOverlapping?: boolean;
+}
+
+const DFS_5GHZ = new Set([52, 56, 60, 64, 100, 104, 108, 112, 116, 120, 124, 128, 132, 136, 140, 144]);
+
+/** Regulatory metadata for a Wi-Fi channel (UNII group, DFS flag, max width). */
+export function channelMeta(channel: number, band: string): ChannelMeta {
+  if (band === '2.4') {
+    return {
+      band: '2.4',
+      dfs: false,
+      maxWidthMhz: 40,
+      nonOverlapping: channel === 1 || channel === 6 || channel === 11,
+    };
+  }
+  if (band === '5') {
+    let unii = '';
+    if (channel >= 36 && channel <= 48) unii = 'UNII-1';
+    else if (channel >= 52 && channel <= 64) unii = 'UNII-2A';
+    else if (channel >= 100 && channel <= 144) unii = 'UNII-2C';
+    else if (channel >= 149 && channel <= 165) unii = 'UNII-3';
+    const maxWidthMhz = channel === 165 ? 20 : channel >= 132 && channel <= 140 ? 80 : channel >= 36 && channel <= 128 ? 160 : 80;
+    return { band: '5', unii: unii || undefined, dfs: DFS_5GHZ.has(channel), maxWidthMhz };
+  }
+  if (band === '6') {
+    return { band: '6', unii: 'UNII-5/6/7/8', dfs: false, maxWidthMhz: 160 };
+  }
+  return { band: 'unknown', dfs: false, maxWidthMhz: 0 };
+}
+
+export interface ChannelPlanEntry {
+  band: '2.4' | '5' | '6';
+  channel: number;
+  score: number;
+  aps: number;
+  maxRssi: number;
+  width: string;
+  dfs: boolean;
+  unii?: string;
+  alternatives: number[];
+  note: string;
+}
+
+/** Build a recommended channel plan per band from channel ratings. */
+export function channelPlan(ratings: ChannelRating[]): ChannelPlanEntry[] {
+  const out: ChannelPlanEntry[] = [];
+  for (const band of ['2.4', '5', '6'] as const) {
+    const sorted = ratings
+      .filter((r) => r.band === band)
+      .sort((a, b) => (b.score - a.score) || (a.aps - b.aps) || (a.channel - b.channel));
+    if (!sorted.length) continue;
+    const best = sorted[0];
+    const meta = channelMeta(best.channel, band);
+    let width: string;
+    if (band === '2.4') width = best.score >= 70 ? '40 MHz' : '20 MHz';
+    else if (band === '5') width = best.score >= 70 ? '80 MHz' : best.score >= 40 ? '40 MHz' : '20 MHz';
+    else width = best.score >= 70 ? '160 MHz' : best.score >= 40 ? '80 MHz' : '40 MHz';
+    const note = band === '2.4'
+      ? (best.score >= 70 ? 'Channel lega; 40 MHz aman jika tidak ada interferensi berdekatan.' : 'Gunakan 20 MHz untuk mengurangi overlap dengan AP tetangga.')
+      : meta.dfs
+        ? 'Channel DFS: pastikan router mendukung radar detection (DFS) sebelum dipakai.'
+        : best.score >= 70
+          ? 'Channel bersih; lebar kanal besar dapat dipakai untuk throughput tinggi.'
+          : 'Kepadatan sedang/tinggi; pertimbangkan lebar kanal lebih kecil atau channel alternatif.';
+    out.push({
+      band,
+      channel: best.channel,
+      score: best.score,
+      aps: best.aps,
+      maxRssi: best.maxRssi,
+      width,
+      dfs: meta.dfs,
+      unii: meta.unii,
+      alternatives: sorted.slice(1, 4).map((r) => r.channel),
+      note,
+    });
+  }
+  return out;
+}

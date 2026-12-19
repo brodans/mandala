@@ -1,16 +1,20 @@
 import CustomSelect from './CustomSelect';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Copy, Download, Radar, RefreshCw, Search, Share2, Wifi, WifiOff } from 'lucide-react';
-import { SectionCard, EmptyState, Chip, Metric } from './ui';
+import { Copy, Download, Eye, Radar, RefreshCw, RotateCcw, Search, Share2, Trash2, Upload, Wifi, WifiOff } from 'lucide-react';
+import { SectionCard, EmptyState, Chip, Metric, InfoNote } from './ui';
 import type { WifiNetwork } from '../types';
 import { getWifiScan, hasPermission, requestLocationPermission, shareText } from '../lib/bridge';
 import { dbmLevel } from '../lib/format';
+import { showAlert } from '../lib/uiDialog';
+import { ouiDbSize } from '../lib/oui';
 import WifiChannelChart from './WifiChannelChart';
 import {
   bandLabel,
   bestChannelPerBand,
   channelFor,
+  channelMeta,
   channelOverlap,
+  channelPlan,
   channelWidth,
   computeChannelRatings as computeChannelRatingsLocal,
   fmtDistance,
@@ -22,12 +26,50 @@ import {
   type ChannelRating,
 } from '../lib/wifiAnalysis';
 import { analyzeChannels } from '../lib/wifiEngine';
+import {
+  WIFI_SNAPSHOT_KEY,
+  buildSnapshotExport,
+  compareNetworks,
+  createSnapshot,
+  normalizeSnapshots,
+  parseSnapshotBundle,
+  type WifiSnapshot,
+} from '../lib/wifiSnapshots';
 
-type ViewId = 'ap' | 'graph' | 'rating' | 'time' | 'vendor' | 'compare';
+type ViewId = 'ap' | 'graph' | 'rating' | 'time' | 'vendor' | 'compare' | 'snap';
 type SortKey = 'signal' | 'ssid' | 'channel' | 'security';
 type BandKey = 'all' | '2.4' | '5' | '6';
 
 type WifiRow = WifiNetwork & { _band: ReturnType<typeof freqBand>; _score: number; _sec: ReturnType<typeof securityAudit>; _dist: string; _vendor: string; _ch: number };
+
+function readStoredSnapshots(): WifiSnapshot[] {
+  try {
+    return normalizeSnapshots(JSON.parse(localStorage.getItem(WIFI_SNAPSHOT_KEY) || '[]'));
+  } catch {
+    return [];
+  }
+}
+
+function downloadJson(filename: string, data: unknown) {
+  const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = filename;
+  a.click();
+  URL.revokeObjectURL(a.href);
+}
+
+function pickJsonFile(onFile: (file: File) => void | Promise<void>, title = 'Import') {
+  const inp = document.createElement('input');
+  inp.type = 'file';
+  inp.accept = 'application/json,.json';
+  inp.onchange = () => {
+    const f = inp.files?.[0];
+    if (!f) return;
+    Promise.resolve(onFile(f)).catch((e: any) => showAlert(String(e?.message || e), { title }));
+  };
+  inp.click();
+}
 
 export default function WifiAnalyzerCard() {
   const [networks, setNetworks] = useState<WifiNetwork[]>([]);
@@ -42,7 +84,11 @@ export default function WifiAnalyzerCard() {
   const [intervalSec, setIntervalSec] = useState(10);
   const [selected, setSelected] = useState<string>('');
   const [history, setHistory] = useState<Record<string, { t: number; rssi: number }[]>>({});
-  const [snapshots, setSnapshots] = useState<{ts:number; count:number; best:string; bestRssi:number}[]>(() => { try { return JSON.parse(localStorage.getItem('mandala_wifi_snaps')||'[]'); } catch { return []; } });
+  const [snapshots, setSnapshots] = useState<WifiSnapshot[]>(() => readStoredSnapshots());
+  const [snapLabel, setSnapLabel] = useState('');
+  const [openSnapId, setOpenSnapId] = useState('');
+  const [viewingSnapshotId, setViewingSnapshotId] = useState('');
+  const [liveNetworks, setLiveNetworks] = useState<WifiNetwork[]>([]);
   const lastScanRef = useRef<number>(0);
   const [nativeRatings, setNativeRatings] = useState<{ sig: string; list: ChannelRating[]; native: boolean } | null>(null);
   const [cmpA, setCmpA] = useState('');
@@ -54,6 +100,8 @@ export default function WifiAnalyzerCard() {
       const data = await getWifiScan();
       const arr = Array.isArray(data) ? data : [];
       setNetworks(arr);
+      setLiveNetworks(arr);
+      setViewingSnapshotId('');
       const t = Date.now();
       lastScanRef.current = t;
       setHistory(prev => {
@@ -73,6 +121,10 @@ export default function WifiAnalyzerCard() {
       });
     } finally { setLoading(false); }
   };
+
+  useEffect(() => {
+    try { localStorage.setItem(WIFI_SNAPSHOT_KEY, JSON.stringify(snapshots)); } catch { /* storage full/unavailable */ }
+  }, [snapshots]);
 
   useEffect(() => { refresh().catch(() => {}); }, []);
   useEffect(() => {
@@ -165,11 +217,44 @@ export default function WifiAnalyzerCard() {
   const overlap = useMemo(() => channelOverlap(apInputs, '2.4'), [apInputs]);
 
   const saveSnapshot = () => {
-    const best = [...filtered].sort((a,b)=>b.rssi-a.rssi)[0];
-    const snap = { ts: Date.now(), count: filtered.length, best: best?.ssid || best?.bssid || '-', bestRssi: best?.rssi ?? -127 };
-    const next = [snap, ...snapshots].slice(0, 30);
-    setSnapshots(next);
-    try { localStorage.setItem('mandala_wifi_snaps', JSON.stringify(next)); } catch {}
+    if (!filtered.length) { showAlert('Tidak ada AP untuk disimpan. Lakukan scan terlebih dahulu.', { title: 'Snapshot' }); return; }
+    const snap = createSnapshot(filtered, snapLabel);
+    setSnapshots((prev) => [snap, ...prev].slice(0, 30));
+    setSnapLabel('');
+  };
+
+  const restoreSnapshot = (snap: WifiSnapshot) => {
+    if (!snap.networks.length) { showAlert('Snapshot ini hanya berisi metadata (format lama) tanpa daftar AP lengkap.', { title: 'Snapshot Legacy' }); return; }
+    setNetworks(snap.networks);
+    setAutoScan(false);
+    setViewingSnapshotId(snap.id);
+  };
+
+  const backToLive = () => {
+    setViewingSnapshotId('');
+    setAutoScan(true);
+    refresh().catch(() => {});
+  };
+
+  const deleteSnapshot = (id: string) => {
+    setSnapshots((prev) => prev.filter((s) => s.id !== id));
+    if (openSnapId === id) setOpenSnapId('');
+    if (viewingSnapshotId === id) setViewingSnapshotId('');
+  };
+
+  const exportSnapshots = (list: WifiSnapshot[] = snapshots) => {
+    if (!list.length) { showAlert('Belum ada snapshot untuk diekspor.', { title: 'Snapshot' }); return; }
+    downloadJson(`mandala-wifi-snapshots-${Date.now()}.json`, buildSnapshotExport(list));
+  };
+
+  const importSnapshotsFile = async (file: File) => {
+    const incoming = parseSnapshotBundle(await file.text());
+    setSnapshots((prev) => {
+      const byId = new Map<string, WifiSnapshot>();
+      for (const s of [...incoming, ...prev]) byId.set(s.id, s);
+      return Array.from(byId.values()).sort((a, b) => b.ts - a.ts).slice(0, 30);
+    });
+    showAlert(`${incoming.length} snapshot diimpor.`, { title: 'Import Snapshot' });
   };
 
   const exportJson = () => {
@@ -262,6 +347,7 @@ export default function WifiAnalyzerCard() {
               ['time','Time Graph'],
               ['vendor','Vendor/OUI'],
               ['compare','Compare AP'],
+              ['snap','Snapshot'],
             ] as [ViewId,string][]).map(([id,label]) => (
               <button key={id} className={`pill-tab ${view===id?'active':''}`} onClick={() => setView(id)}>{label}</button>
             ))}
@@ -316,6 +402,20 @@ export default function WifiAnalyzerCard() {
           <button className="btn-ghost" onClick={saveSnapshot} style={{ padding:'7px 10px', display:'inline-flex', gap:6, alignItems:'center' }}>Simpan Snapshot</button>
         </div>
 
+        {viewingSnapshotId && (() => {
+          const snap = snapshots.find((x) => x.id === viewingSnapshotId);
+          return (
+            <div className="card-soft" style={{ padding: 10, display:'flex', justifyContent:'space-between', alignItems:'center', gap: 10, flexWrap:'wrap', border:'1px solid color-mix(in srgb, var(--accent) 35%, transparent)' }}>
+              <div style={{ fontSize: 12, color:'var(--text)' }}>
+                Menampilkan <b>snapshot</b>{snap ? `: ${snap.label}` : ''} ({networks.length} AP) — data live dijeda.
+              </div>
+              <button className="btn-ghost" onClick={backToLive} style={{ padding:'6px 10px', display:'inline-flex', gap:6, alignItems:'center' }}>
+                <RotateCcw size={13} /> Kembali ke Live
+              </button>
+            </div>
+          );
+        })()}
+
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0,1fr))', gap: 10 }}>
           <Metric label="Terkuat" value={summary.bestRssi == null ? summary.bestName : `${summary.bestName}`} sub={summary.bestRssi == null ? '-' : `${summary.bestRssi} dBm`} />
           <Metric label="Kualitas Sinyal Bagus" value={String(summary.strong)} sub={`dari ${summary.total} AP`} tone="var(--good)" />
@@ -348,6 +448,31 @@ export default function WifiAnalyzerCard() {
                 );
               })}
             </div>
+            {(() => {
+              const plan = channelPlan(ratings);
+              if (!plan.length) return null;
+              return (
+                <div className="card-soft" style={{ padding: 10, display:'grid', gap: 8 }}>
+                  <div style={{ fontSize: 12, fontWeight: 800, color:'var(--text)' }}>Rencana Channel & Lebar Kanal</div>
+                  <div style={{ display:'grid', gridTemplateColumns:'repeat(auto-fit, minmax(min(100%,180px),1fr))', gap: 8 }}>
+                    {plan.map((p) => (
+                      <div key={p.band} style={{ padding: 10, borderRadius: 10, border:'1px solid var(--border-subtle)', background:'rgba(255,255,255,0.02)' }}>
+                        <div style={{ display:'flex', justifyContent:'space-between', alignItems:'center', gap: 6, flexWrap:'wrap' }}>
+                          <span style={{ fontSize: 11, fontWeight: 800, color:'var(--muted)' }}>{p.band} GHz</span>
+                          <span style={{ display:'inline-flex', gap: 4, flexWrap:'wrap' }}>
+                            <span className="chip" style={{ color:'var(--accent)' }}>CH {p.channel}</span>
+                            <span className="chip">{p.width}</span>
+                            {p.dfs && <span className="chip" style={{ color:'var(--warn)' }}>DFS</span>}
+                          </span>
+                        </div>
+                        <div style={{ marginTop: 6, fontSize: 11, color:'var(--muted)', lineHeight: 1.5 }}>{p.note}</div>
+                        {p.alternatives.length > 0 && <div style={{ marginTop: 4, fontSize: 10.5, color:'var(--muted2)' }}>Alternatif: CH {p.alternatives.join(', ')}</div>}
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              );
+            })()}
             <div className="card-soft" style={{ padding: 10, display:'grid', gap: 8 }}>
               <div style={{ fontSize: 12, fontWeight: 800, color:'var(--text)' }}>Interferensi 2.4 GHz (Overlap)</div>
               <div style={{ display:'flex', gap: 4, alignItems:'flex-end', height: 84 }}>
@@ -367,7 +492,7 @@ export default function WifiAnalyzerCard() {
             <div style={{ overflowX:'auto' }}>
               <table style={{ width:'100%', borderCollapse:'collapse', fontSize:12 }}>
                 <thead><tr style={{ color:'var(--muted)', textAlign:'left' }}>
-                  <th style={{ padding:'8px 6px' }}>Band</th><th style={{ padding:'8px 6px' }}>Channel</th><th style={{ padding:'8px 6px' }}>AP</th><th style={{ padding:'8px 6px' }}>Max RSSI</th><th style={{ padding:'8px 6px' }}>Skor</th>
+                  <th style={{ padding:'8px 6px' }}>Band</th><th style={{ padding:'8px 6px' }}>Channel</th><th style={{ padding:'8px 6px' }}>AP</th><th style={{ padding:'8px 6px' }}>Max RSSI</th><th style={{ padding:'8px 6px' }}>Info</th><th style={{ padding:'8px 6px' }}>Skor</th>
                 </tr></thead>
                 <tbody>
                   {ratings.slice(0,40).map((r, i) => (
@@ -376,6 +501,7 @@ export default function WifiAnalyzerCard() {
                         <td style={{ padding:'8px 6px', fontWeight:700 }}>{r.channel}</td>
                         <td style={{ padding:'8px 6px' }}>{r.aps}</td>
                         <td style={{ padding:'8px 6px' }}>{r.maxRssi} dBm</td>
+                        <td style={{ padding:'8px 6px', fontSize: 11, color:'var(--muted)' }}>{(() => { const m = channelMeta(r.channel, r.band); return [m.unii, m.dfs ? 'DFS' : '', m.nonOverlapping ? 'Non-overlap' : ''].filter(Boolean).join(' • ') || '-'; })()}</td>
                         <td style={{ padding:'8px 6px', color: r.score>=70?'var(--good)':r.score>=40?'var(--warn)':'var(--bad)', fontWeight:800 }}>{r.score}</td>
                       </tr>
                     ))}
@@ -455,7 +581,7 @@ export default function WifiAnalyzerCard() {
           })}
         </div>
 
-        {selectedNet && (
+        {selectedNet && view !== 'snap' && (
           <div className="card-soft" style={{ padding: 12, display:'grid', gap: 10 }}>
             <div style={{ display:'flex', justifyContent:'space-between', gap: 10, alignItems:'center', flexWrap:'wrap' }}>
               <div style={{ fontSize: 13, fontWeight: 800, color:'var(--text)' }}>Detail AP Terpilih</div>
@@ -471,6 +597,17 @@ export default function WifiAnalyzerCard() {
               <Metric label="Channel / Band" value={`CH ${selectedNet._ch || '-'}`} sub={`${bandLabel(selectedNet.frequency)} • ${selectedNet.frequency} MHz`} />
               <Metric label="Keamanan" value={selectedNet._sec.label} sub={selectedNet._sec.note} tone={selectedNet._sec.tone} />
               <Metric label="Jarak (Estimasi)" value={selectedNet._dist} sub={`Bandwidth: ${selectedNet.bandwidth || channelWidth(selectedNet.frequency)}`} />
+              {(() => {
+                const m = channelMeta(selectedNet._ch, selectedNet._band);
+                return (
+                  <Metric
+                    label="Info Regulasi Channel"
+                    value={m.dfs ? 'DFS' : m.nonOverlapping ? 'Non-Overlap' : m.unii || '-'}
+                    sub={[m.unii, m.maxWidthMhz ? `maks ${m.maxWidthMhz} MHz` : ''].filter(Boolean).join(' • ') || 'Tidak diketahui'}
+                    tone={m.dfs ? 'var(--warn)' : 'var(--accent)'}
+                  />
+                );
+              })()}
             </div>
           </div>
         )}
@@ -533,6 +670,7 @@ export default function WifiAnalyzerCard() {
           <div className="card-soft" style={{ padding: 12, display:'grid', gap: 10 }}>
             <div style={{ fontSize: 13, fontWeight: 800, color:'var(--text)' }}>Vendor / OUI Lookup</div>
             <div style={{ fontSize: 12, color:'var(--muted)' }}>Deteksi vendor dari BSSID (OUI prefix) untuk hasil scan saat ini.</div>
+            <div style={{ fontSize: 11, color:'var(--muted2)' }}>Database OUI lokal: {ouiDbSize().toLocaleString('id-ID')} prefix (offline)</div>
             <div style={{ display:'grid', gap: 8 }}>
               {filtered.slice(0,80).map((n,idx)=>(
                 <div key={idx} style={{ display:'flex', justifyContent:'space-between', gap:10, padding:'8px 0', borderBottom:'1px solid var(--border-subtle)', flexWrap:'wrap' }}>
@@ -547,23 +685,101 @@ export default function WifiAnalyzerCard() {
           </div>
         )}
 
-        {snapshots.length > 0 && (
-          <div className="card-soft" style={{ padding: 12, display:'grid', gap: 8 }}>
+        {view === 'snap' && (
+          <div className="card-soft" style={{ padding: 12, display:'grid', gap: 10 }}>
             <div style={{ display:'flex', justifyContent:'space-between', gap:8, alignItems:'center', flexWrap:'wrap' }}>
-              <div style={{ fontSize: 13, fontWeight: 800, color:'var(--text)' }}>Snapshot Scan</div>
-              <button className="btn-ghost" style={{ padding:'6px 10px' }} onClick={()=>{ setSnapshots([]); try{localStorage.removeItem('mandala_wifi_snaps');}catch{} }}>Hapus</button>
-            </div>
-            {snapshots.slice(0,8).map((s,idx)=>(
-              <div key={idx} style={{ display:'flex', justifyContent:'space-between', gap:8, fontSize:11.5, color:'var(--muted)', borderBottom:'1px solid var(--border-subtle)', paddingBottom:6 }}>
-                <span>{new Date(s.ts).toLocaleString()}</span>
-                <span style={{ color:'var(--text)' }}>{s.count} AP • {s.best} ({s.bestRssi} dBm)</span>
+              <div style={{ fontSize: 13, fontWeight: 800, color:'var(--text)' }}>Snapshot Scan ({snapshots.length})</div>
+              <div style={{ display:'flex', gap: 6, flexWrap:'wrap', alignItems:'center' }}>
+                <button className="btn-ghost" onClick={() => exportSnapshots()} style={{ padding:'6px 10px', display:'inline-flex', gap:5, alignItems:'center' }}><Download size={13}/> Export</button>
+                <button className="btn-ghost" onClick={() => pickJsonFile(importSnapshotsFile, 'Import Snapshot')} style={{ padding:'6px 10px', display:'inline-flex', gap:5, alignItems:'center' }}><Upload size={13}/> Import</button>
+                {snapshots.length > 0 && (
+                  <button className="btn-ghost" style={{ padding:'6px 10px', color:'var(--bad)' }} onClick={() => { setSnapshots([]); setOpenSnapId(''); setViewingSnapshotId(''); }}><Trash2 size={13}/> Hapus Semua</button>
+                )}
               </div>
-            ))}
+            </div>
+            <div style={{ display:'flex', gap: 8, flexWrap:'wrap', alignItems:'center' }}>
+              <input className="input" style={{ flex:'1 1 200px' }} value={snapLabel} onChange={(e) => setSnapLabel(e.target.value)} placeholder="Label snapshot (opsional), mis. Lantai 1" />
+              <button className="btn-primary" onClick={saveSnapshot} style={{ padding:'8px 12px' }}>Simpan Snapshot Saat Ini</button>
+            </div>
+            {snapshots.length === 0 ? (
+              <EmptyState text="Belum ada snapshot. Simpan hasil scan untuk membandingkan kondisi Wi-Fi dari waktu ke waktu." />
+            ) : snapshots.map((s) => {
+              const isOpen = openSnapId === s.id;
+              const diff = isOpen ? compareNetworks(s.networks, liveNetworks) : null;
+              return (
+                <div key={s.id} className="card-soft" style={{ padding: 10, display:'grid', gap: 8 }}>
+                  <div style={{ display:'flex', justifyContent:'space-between', gap: 8, flexWrap:'wrap', alignItems:'center' }}>
+                    <div style={{ minWidth: 0 }}>
+                      <div style={{ fontSize: 12.5, fontWeight: 800, color:'var(--text)', wordBreak:'break-word' }}>
+                        {s.label} {s.legacy && <span className="chip" style={{ color:'var(--warn)' }}>legacy</span>}
+                      </div>
+                      <div style={{ fontSize: 11, color:'var(--muted)', marginTop: 2 }}>{new Date(s.ts).toLocaleString()} • {s.summary.count} AP • terkuat {s.summary.bestSsid} ({s.summary.bestRssi} dBm) • {s.summary.open} terbuka • 2.4G:{s.summary.bands['2.4']} 5G:{s.summary.bands['5']} 6G:{s.summary.bands['6']}</div>
+                    </div>
+                    <div style={{ display:'flex', gap: 5, flexWrap:'wrap' }}>
+                      <button className="btn-ghost" style={{ padding:'5px 8px', fontSize: 11, display:'inline-flex', gap:4, alignItems:'center' }} onClick={() => setOpenSnapId(isOpen ? '' : s.id)}><Eye size={12}/> {isOpen ? 'Tutup' : 'Lihat'}</button>
+                      <button className="btn-ghost" style={{ padding:'5px 8px', fontSize: 11, display:'inline-flex', gap:4, alignItems:'center' }} disabled={!s.networks.length} onClick={() => restoreSnapshot(s)}><RotateCcw size={12}/> Muat</button>
+                      <button className="btn-ghost" style={{ padding:'5px 8px', fontSize: 11, display:'inline-flex', gap:4, alignItems:'center' }} onClick={() => exportSnapshots([s])}><Download size={12}/></button>
+                      <button className="btn-ghost" style={{ padding:'5px 8px', fontSize: 11, color:'var(--bad)' }} onClick={() => deleteSnapshot(s.id)}><Trash2 size={12}/></button>
+                    </div>
+                  </div>
+                  {isOpen && (
+                    <div style={{ display:'grid', gap: 8 }}>
+                      {s.networks.length === 0 ? (
+                        <div style={{ fontSize: 11.5, color:'var(--muted)' }}>Snapshot legacy hanya menyimpan ringkasan metadata, tanpa daftar AP lengkap.</div>
+                      ) : (
+                        <div style={{ overflowX:'auto' }}>
+                          <table style={{ width:'100%', borderCollapse:'collapse', fontSize: 11.5 }}>
+                            <thead><tr style={{ color:'var(--muted)', textAlign:'left' }}>
+                              <th style={{ padding:'6px 5px' }}>SSID</th><th style={{ padding:'6px 5px' }}>BSSID</th><th style={{ padding:'6px 5px' }}>RSSI</th><th style={{ padding:'6px 5px' }}>CH</th><th style={{ padding:'6px 5px' }}>Security</th>
+                            </tr></thead>
+                            <tbody>
+                              {s.networks.map((n, i) => (
+                                <tr key={`${n.bssid}-${i}`} style={{ borderTop:'1px solid var(--border-subtle)' }}>
+                                  <td style={{ padding:'6px 5px', fontWeight: 700 }}>{n.ssid || '(hidden)'}</td>
+                                  <td style={{ padding:'6px 5px', fontFamily:'var(--mono)', fontSize: 10.5 }}>{n.bssid}</td>
+                                  <td style={{ padding:'6px 5px' }}>{n.rssi} dBm</td>
+                                  <td style={{ padding:'6px 5px' }}>{n.channel || channelFor(n.frequency) || '-'}</td>
+                                  <td style={{ padding:'6px 5px' }}>{n.security || '-'}</td>
+                                </tr>
+                              ))}
+                            </tbody>
+                          </table>
+                        </div>
+                      )}
+                      {s.networks.length > 0 && diff && (
+                        <div className="card-soft" style={{ padding: 10, display:'grid', gap: 6 }}>
+                          <div style={{ fontSize: 12, fontWeight: 800, color:'var(--text)' }}>Perbandingan vs Scan Live Terakhir</div>
+                          {!liveNetworks.length ? (
+                            <div style={{ fontSize: 11.5, color:'var(--muted)' }}>Belum ada data live untuk dibandingkan.</div>
+                          ) : (
+                            <>
+                              <div style={{ display:'flex', gap: 6, flexWrap:'wrap' }}>
+                                <span className="chip" style={{ color:'var(--good)' }}>+{diff.added.length} AP baru</span>
+                                <span className="chip" style={{ color:'var(--bad)' }}>-{diff.removed.length} AP hilang</span>
+                                <span className="chip" style={{ color:'var(--warn)' }}>~{diff.changed.length} berubah</span>
+                              </div>
+                              {diff.added.slice(0, 8).map((n, i) => <div key={`a${i}`} style={{ fontSize: 11.5, color:'var(--good)' }}>+ {n.ssid || '(hidden)'} • {n.bssid} • {n.rssi} dBm • CH {n.channel || '-'}</div>)}
+                              {diff.removed.slice(0, 8).map((n, i) => <div key={`r${i}`} style={{ fontSize: 11.5, color:'var(--bad)' }}>- {n.ssid || '(hidden)'} • {n.bssid} • {n.rssi} dBm</div>)}
+                              {diff.changed.slice(0, 8).map((c, i) => (
+                                <div key={`c${i}`} style={{ fontSize: 11.5, color:'var(--muted)' }}>
+                                  ~ {c.ssid} • {c.bssid}: RSSI {c.beforeRssi} → {c.afterRssi} dBm ({c.delta && c.delta > 0 ? '+' : ''}{c.delta}){c.beforeChannel !== c.afterChannel ? ` • CH ${c.beforeChannel} → ${c.afterChannel}` : ''}
+                                </div>
+                              ))}
+                            </>
+                          )}
+                        </div>
+                      )}
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+            <InfoNote>Snapshot menyimpan daftar AP lengkap (SSID, BSSID, RSSI, channel, frekuensi, keamanan, bandwidth) beserta ringkasan per band. Snapshot dapat diekspor/diimpor JSON, dimuat ulang ke analyzer (auto scan dijeda), dan dibandingkan dengan hasil scan live untuk melihat AP baru/hilang/perubahan RSSI & channel.</InfoNote>
           </div>
         )}
 
         <div style={{ fontSize: 11, color: 'var(--muted)', lineHeight: 1.7 }}>
-          Fitur: scan AP, filter band/keamanan/RSSI, sort, grafik channel, rating channel, time graph riwayat RSSI, detail AP, estimasi jarak, vendor/OUI lookup, bandingkan AP, export CSV/JSON, copy/share, snapshot scan. Pada Android, hasil SSID/BSSID lengkap bergantung pada izin Lokasi dan Wi‑Fi/GPS aktif.
+          Fitur: scan AP, filter band/keamanan/RSSI, sort, grafik channel, rating & rencana channel (DFS/UNII/lebar kanal), time graph riwayat RSSI, detail AP, estimasi jarak, vendor/OUI lookup, bandingkan AP, export CSV/JSON, copy/share, snapshot lengkap (simpan/muat/export/import/bandingkan dengan scan live). Pada Android, hasil SSID/BSSID lengkap bergantung pada izin Lokasi dan Wi‑Fi/GPS aktif.
         </div>
       </div>
     </SectionCard>
