@@ -22,6 +22,7 @@ class MandalaBridge(private val activity: Activity) {
     private val signalMonitor = SignalStrengthMonitor(activity)
 
     @Volatile
+    @JvmField
     var pendingTab: Int = -1
 
     init {
