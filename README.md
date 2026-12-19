@@ -86,7 +86,7 @@
 
 - Kirim/siapkan file/teks antar perangkat di jaringan lokal lewat URL/QR Mandala Pair.
 - Cek status server (auto-refresh), pilih alamat jaringan, buka/salin link, dan start/stop server native Rust mandiri dari aplikasi.
-- Server native bawaan menyajikan web UI lokal + relay WebSocket (teks/file kecil via relay, endpoint info/config/metrics/upload) sehingga bisa dipakai langsung tanpa server eksternal.
+- Server native bawaan menyajikan web UI lokal + relay WebSocket (teks/file via chunk relay, endpoint info/config/metrics/upload) sehingga bisa dipakai langsung tanpa server eksternal.
 - Untuk mode P2P/WebRTC penuh gaya PairDrop, bisa diarahkan ke server PairDrop yang kompatibel di jaringan yang sama.
 
 ### Lokasi Palsu / Mock GPS (`Lokasi`)

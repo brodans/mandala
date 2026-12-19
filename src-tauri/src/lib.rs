@@ -307,7 +307,7 @@ small{color:var(--muted)}
   <div class="card" style="display:grid;gap:10px">
     <label style="font-size:12px;color:var(--muted);font-weight:700">Kirim File (kecil/sedang, via relay)</label>
     <input id="file" type="file" multiple />
-    <div class="row"><button class="primary" id="sendFile">Kirim File</button><small id="fileInfo">Maks 900 KB per chunk relay.</small></div>
+    <div class="row"><button class="primary" id="sendFile">Kirim File</button><small id="fileInfo">File dikirim bertahap (chunk 512 KB) lewat relay lokal.</small></div>
   </div>
   <div class="card" style="display:grid;gap:10px">
     <div class="row" style="justify-content:space-between"><strong style="font-size:14px">Aktivitas</strong><small id="count">0 item</small></div>
@@ -325,20 +325,31 @@ function connect(){ const proto=location.protocol==='https:'?'wss':'ws'; ws=new 
   ws.onerror=()=>setStatus(false,'Error koneksi');
   ws.onmessage=async (ev)=>{
     if(typeof ev.data==='string'){
-      try{ const msg=JSON.parse(ev.data); if(msg.type==='text'){ add('Pesan masuk • '+new Date().toLocaleTimeString(), msg.text||''); return; }
-        if(msg.type==='file-meta'){ window.__pendingFile=msg; add('File masuk', 'Menerima '+(msg.name||'file')+' ('+Math.round((msg.size||0)/1024)+' KB)...'); return; }
+      try{ const msg=JSON.parse(ev.data);
+        if(msg.type==='text'){ add('Pesan masuk • '+new Date().toLocaleTimeString(), msg.text||''); return; }
+        if(msg.type==='file-meta'){ window.__pendingFile={...msg, parts:[], received:0}; add('File masuk', 'Menerima '+(msg.name||'file')+' ('+Math.round((msg.size||0)/1024)+' KB)...'); return; }
+        if(msg.type==='file-end'){ const p=window.__pendingFile; if(p && p.parts && p.parts.length){ const blob=new Blob(p.parts,{type:p.mime||'application/octet-stream'}); const url=URL.createObjectURL(blob); const a=document.createElement('a'); a.href=url; a.download=p.name||'file.bin'; a.textContent='Download '+(p.name||'file.bin'); add('File diterima • '+new Date().toLocaleTimeString(), '', ''); const wrap=document.createElement('div'); wrap.className='file'; const left=document.createElement('div'); left.textContent=(p.name||'file.bin')+' • '+Math.round(blob.size/1024)+' KB'; wrap.append(left,a); logEl.firstChild?.querySelector('.body')?.appendChild(wrap); window.__pendingFile=null; } return; }
         if(msg.type==='mandala-pair-ready'){ add('Sistem', 'Terhubung ke server Mandala Pair. ID: '+(msg.clientId||'-')); return; }
         if(msg.type==='mandala-pair-busy'){ add('Sistem', 'Server penuh. Coba lagi nanti.'); return; }
       }catch(_){ }
       add('Pesan masuk • '+new Date().toLocaleTimeString(), String(ev.data));
     } else {
       const blob = ev.data instanceof Blob ? ev.data : new Blob([ev.data]);
-      const meta = window.__pendingFile || {name:'file.bin', mime:'application/octet-stream'};
+      const meta = window.__pendingFile;
+      if(meta && Array.isArray(meta.parts)){
+        meta.parts.push(blob);
+        meta.received = (meta.received||0) + blob.size;
+        // if sender didn't send file-end (legacy single-chunk), finalize when size reached
+        if(meta.size && meta.received >= meta.size && !meta.chunks){ /* legacy */ }
+        if(meta.size && meta.received >= meta.size && (!meta.chunks || meta.chunks <= 1)){
+          const full=new Blob(meta.parts,{type:meta.mime||'application/octet-stream'}); const url=URL.createObjectURL(full); const a=document.createElement('a'); a.href=url; a.download=meta.name||'file.bin'; a.textContent='Download '+(meta.name||'file.bin'); add('File diterima • '+new Date().toLocaleTimeString(), '', ''); const wrap=document.createElement('div'); wrap.className='file'; const left=document.createElement('div'); left.textContent=(meta.name||'file.bin')+' • '+Math.round(full.size/1024)+' KB'; wrap.append(left,a); logEl.firstChild?.querySelector('.body')?.appendChild(wrap); window.__pendingFile=null;
+        }
+        return;
+      }
       const url = URL.createObjectURL(blob);
-      const a = document.createElement('a'); a.href=url; a.download=meta.name||'file.bin'; a.textContent='Download '+(meta.name||'file.bin');
+      const a = document.createElement('a'); a.href=url; a.download='file.bin'; a.textContent='Download file.bin';
       add('File diterima • '+new Date().toLocaleTimeString(), '', ''); 
-      const wrap=document.createElement('div'); wrap.className='file'; const left=document.createElement('div'); left.textContent=(meta.name||'file.bin')+' • '+Math.round(blob.size/1024)+' KB'; wrap.append(left,a); logEl.firstChild?.querySelector('.body')?.appendChild(wrap);
-      window.__pendingFile=null;
+      const wrap=document.createElement('div'); wrap.className='file'; const left=document.createElement('div'); left.textContent='file.bin • '+Math.round(blob.size/1024)+' KB'; wrap.append(left,a); logEl.firstChild?.querySelector('.body')?.appendChild(wrap);
     }
   };
 }
@@ -346,10 +357,14 @@ connect();
 document.getElementById('sendText').onclick=()=>{ const t=document.getElementById('text').value.trim(); if(!t) return; if(!ws||ws.readyState!==1){ add('Sistem','Belum terhubung.'); return; } ws.send(JSON.stringify({type:'text',text:t,ts:Date.now()})); add('Terkirim • '+new Date().toLocaleTimeString(), t); document.getElementById('text').value=''; };
 document.getElementById('clear').onclick=()=>{ logEl.innerHTML=''; items=0; countEl.textContent='0 item'; };
 document.getElementById('sendFile').onclick=async()=>{ const inp=document.getElementById('file'); const files=Array.from(inp.files||[]); if(!files.length) return; if(!ws||ws.readyState!==1){ add('Sistem','Belum terhubung.'); return; }
-  for(const f of files){ if(f.size > 900*1024){ add('Sistem','File terlalu besar untuk relay WS: '+f.name+' ('+Math.round(f.size/1024)+' KB). Gunakan file <= 900 KB atau server PairDrop penuh.'); continue; }
-    ws.send(JSON.stringify({type:'file-meta',name:f.name,size:f.size,mime:f.type||'application/octet-stream',ts:Date.now()}));
-    const buf = await f.arrayBuffer(); ws.send(buf);
-    add('File terkirim • '+new Date().toLocaleTimeString(), f.name+' ('+Math.round(f.size/1024)+' KB)');
+  for(const f of files){
+    const chunkSize = 512*1024;
+    const total = Math.max(1, Math.ceil(f.size / chunkSize));
+    ws.send(JSON.stringify({type:'file-meta',name:f.name,size:f.size,mime:f.type||'application/octet-stream',ts:Date.now(),chunks:total}));
+    let offset=0, sent=0;
+    while(offset < f.size){ const end=Math.min(f.size, offset+chunkSize); const buf=await f.slice(offset,end).arrayBuffer(); ws.send(buf); offset=end; sent++; }
+    ws.send(JSON.stringify({type:'file-end',name:f.name,size:f.size,chunks:total,ts:Date.now()}));
+    add('File terkirim • '+new Date().toLocaleTimeString(), f.name+' ('+Math.round(f.size/1024)+' KB, '+total+' chunk)');
   }
   inp.value='';
 };
