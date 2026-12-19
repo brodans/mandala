@@ -19,7 +19,7 @@ import {
   requestNotificationPermission,
   openAppSettings,
 } from '../lib/bridge';
-import { notifyMockLocationStarted, notifyMockLocationStopped } from '../lib/notifications';
+import { notify, notifyMockLocationStarted, notifyMockLocationStopped } from '../lib/notifications';
 import { showAlert } from '../lib/uiDialog';
 import CustomSelect from './CustomSelect';
 
@@ -526,6 +526,7 @@ export default function LocationMapCard() {
           segRef.current = routePoints.length - 1;
           segProgressRef.current = 0;
           setRunning(false);
+          notify('Mock Lokasi Selesai', 'Simulasi sudah mencapai titik tujuan.');
         }
         return;
       }
@@ -1060,6 +1061,14 @@ export default function LocationMapCard() {
               </label>
             )}
             <span style={{ fontSize: 10.5, color: 'var(--muted2)' }}>Variasi kecepatan otomatis + jeda di titik rute.</span>
+          </div>
+
+          <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 10, alignItems: 'center' }}>
+            <span style={{ fontSize: 11, color: 'var(--muted)', marginRight: 4 }}>Profil:</span>
+            <button className="btn-ghost" style={{ padding: '5px 8px', fontSize: 10.5 }} onClick={() => { setSpeedKmh(5); setRealisticMode(true); setPauseAtWaypointSec(1); }}>Jalan Kaki</button>
+            <button className="btn-ghost" style={{ padding: '5px 8px', fontSize: 10.5 }} onClick={() => { setSpeedKmh(25); setRealisticMode(true); setPauseAtWaypointSec(3); }}>Kota/Macet</button>
+            <button className="btn-ghost" style={{ padding: '5px 8px', fontSize: 10.5 }} onClick={() => { setSpeedKmh(60); setRealisticMode(true); setPauseAtWaypointSec(1); }}>Mobil</button>
+            <button className="btn-ghost" style={{ padding: '5px 8px', fontSize: 10.5 }} onClick={() => { setSpeedKmh(100); setRealisticMode(false); setPauseAtWaypointSec(0); }}>Tol</button>
           </div>
 
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 10 }}>
