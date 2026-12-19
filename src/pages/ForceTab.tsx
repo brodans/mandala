@@ -1,8 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
 import { ExternalLink, Info, RefreshCw, Zap } from 'lucide-react';
-import BandReferencePanel from '../components/BandReferencePanel';
-import CarrierDirectoryPanel from '../components/CarrierDirectoryPanel';
-import SecretCodesPanel from '../components/SecretCodesPanel';
 import NetworkModeDecoder from '../components/NetworkModeDecoder';
 import { PageHeader } from '../components/ui';
 import * as bridge from '../lib/bridge';
@@ -78,20 +75,7 @@ export default function ForceTab({ onInfoClick }: Props) {
 
       </div>
 
-      <div className="card" style={{ padding: 18 }}>
-        <div style={{ fontSize: 13.5, fontWeight: 800, marginBottom: 10 }}>Cara Mengunci 4G / 5G</div>
-        <div style={{ display: 'grid', gap: 8, fontSize: 12.5, color: 'var(--muted)', lineHeight: 1.65 }}>
-          <div>1. Tekan <b style={{ color: 'var(--text)' }}>Buka Menu Rahasia (Radio Info)</b>.</div>
-          <div>2. Pilih <b style={{ color: 'var(--text)' }}>Phone Information</b> (SIM 1 atau SIM 2).</div>
-          <div>3. Pada <i>Set preferred network type</i>, pilih <b style={{ color: 'var(--accent)' }}>LTE only</b> atau <b style={{ color: 'var(--accent)' }}>NR only</b>.</div>
-          <div>4. Jika ROM memblokir menu rahasia, gunakan tombol <b style={{ color: 'var(--text)' }}>Buka Pengaturan Seluler</b> sebagai alternatif.</div>
-        </div>
-      </div>
-
       <NetworkModeDecoder />
-      <SecretCodesPanel />
-      <BandReferencePanel />
-      <CarrierDirectoryPanel />
     </div>
   );
 }
