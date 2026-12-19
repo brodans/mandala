@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Gauge, Globe, History, Info, Trash2 } from 'lucide-react';
+import { Copy, Download, Gauge, Globe, History, Info, Share2, Trash2 } from 'lucide-react';
 import { SectionCard, PageHeader, Chip, Row } from '../components/ui';
 import SpeedResultCards from '../components/SpeedResultCards';
 import SpeedControlCard from '../components/SpeedControlCard';
@@ -9,6 +9,8 @@ import ActivitySuitabilityCard from '../components/ActivitySuitabilityCard';
 import BandwidthCalcCard from '../components/BandwidthCalcCard';
 import PingPanel from '../components/PingPanel';
 import { useSpeedTest } from '../hooks/useSpeedTest';
+import { classifySpeed, formatHistoryCsv, formatSpeedSummary } from '../lib/speedReport';
+import { shareText } from '../lib/bridge';
 
 const phaseLabel: Record<string, string> = {
   idle: 'Siap Menguji',
@@ -56,6 +58,23 @@ export default function SpeedTestTab() {
 
       <SpeedResultCards state={{ ...state, serverName: state.serverName || server.name }} />
 
+      {state.phase === 'complete' && (() => {
+        const grade = classifySpeed(state.downloadMbps, state.uploadMbps, state.pingMs);
+        const summary = formatSpeedSummary({ ...state, serverName: state.serverName || server.name });
+        return (
+          <SectionCard title="Ringkasan & Aksi" icon={<Info size={16} color="var(--accent)" />} right={<Chip tone={grade.tone}>{grade.label}</Chip>}>
+            <div style={{ display: 'grid', gap: 10 }}>
+              <div style={{ fontSize: 12.5, color: 'var(--muted)', lineHeight: 1.6 }}>{grade.note}</div>
+              <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                <button className="btn-ghost" onClick={() => { navigator.clipboard?.writeText(summary).catch(() => {}); }} style={{ padding: '8px 10px', display: 'inline-flex', alignItems: 'center', gap: 6 }}><Copy size={14} /> Copy Ringkasan</button>
+                <button className="btn-ghost" onClick={() => { shareText(summary); }} style={{ padding: '8px 10px', display: 'inline-flex', alignItems: 'center', gap: 6 }}><Share2 size={14} /> Share</button>
+              </div>
+              <textarea className="input" readOnly value={summary} style={{ minHeight: 120, fontFamily: 'ui-monospace, monospace', fontSize: 12 }} />
+            </div>
+          </SectionCard>
+        );
+      })()}
+
       {(netInfo.ip || netInfo.loc || netInfo.colo) && (
         <SectionCard title="Info Jaringan" icon={<Globe size={16} color="var(--accent)" />}>
           <div style={{ display:'grid', gap: 8 }}>
@@ -79,9 +98,25 @@ export default function SpeedTestTab() {
           title={`Riwayat Tes (${history.length})`}
           icon={<History size={16} color="var(--accent)" />}
           right={
-            <button onClick={clearHistory} style={{ color: 'var(--bad)', fontSize: 12, fontWeight: 800, display: 'inline-flex', alignItems: 'center', gap: 4 }}>
-              <Trash2 size={13} /> Hapus
-            </button>
+            <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+              <button
+                onClick={() => {
+                  const csv = formatHistoryCsv(history);
+                  const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
+                  const a = document.createElement('a');
+                  a.href = URL.createObjectURL(blob);
+                  a.download = `mandala-speed-history-${Date.now()}.csv`;
+                  a.click();
+                  URL.revokeObjectURL(a.href);
+                }}
+                style={{ color: 'var(--accent)', fontSize: 12, fontWeight: 800, display: 'inline-flex', alignItems: 'center', gap: 4 }}
+              >
+                <Download size={13} /> CSV
+              </button>
+              <button onClick={clearHistory} style={{ color: 'var(--bad)', fontSize: 12, fontWeight: 800, display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+                <Trash2 size={13} /> Hapus
+              </button>
+            </div>
           }
         >
           <SpeedHistoryList items={history.slice(0, 10)} />
