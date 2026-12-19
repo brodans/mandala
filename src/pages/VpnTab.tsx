@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { invoke } from '@tauri-apps/api/core';
 import { Download, FileUp, Globe, KeyRound, Play, Plus, ShieldCheck, Square, Trash2, Upload } from 'lucide-react';
-import { PageHeader, SectionCard, Metric, EmptyState, Chip, InfoNote } from '../components/ui';
+import { PageHeader, SectionCard, Metric, EmptyState, Chip } from '../components/ui';
 import CustomSelect from '../components/CustomSelect';
 import * as bridge from '../lib/bridge';
 import type { VpnProfile } from '../types';
@@ -355,9 +355,6 @@ export default function VpnTab() {
         <div style={{ display:'grid', gap: 6, maxHeight: 220, overflow:'auto' }}>
           {logs.map((l, i) => <div key={i} style={{ fontSize: 11.5, color: 'var(--muted)', fontFamily:'ui-monospace,monospace', padding:'6px 0', borderBottom:'1px solid var(--border-subtle)' }}>{l}</div>)}
         </div>
-        <InfoNote>
-          <b>Cara cepat:</b> 1) Import file <b>.ovpn</b> / tambah profil manual, 2) pilih profil, 3) tekan <b>Connect</b>. Android akan menampilkan izin VPN (pertama kali) dan ikon VPN di status bar saat sesi aktif. Untuk tunnel OpenVPN end-to-end ke server, gunakan config server yang valid dan kompatibel.
-        </InfoNote>
       </SectionCard>
     </div>
   );

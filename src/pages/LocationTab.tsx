@@ -1,6 +1,6 @@
 import { MapPin, Settings2, Smartphone, ShieldCheck } from 'lucide-react';
 import LocationMapCard from '../components/LocationMapCard';
-import { PageHeader, SectionCard, InfoNote } from '../components/ui';
+import { PageHeader, SectionCard } from '../components/ui';
 import { isNativeAndroid, openMockLocationSettingsNative, openAppSettings, requestLocationPermission } from '../lib/bridge';
 import { showAlert } from '../lib/uiDialog';
 
@@ -48,10 +48,6 @@ export default function LocationTab() {
               Minta Izin Lokasi
             </button>
           </div>
-          <InfoNote>
-            Agar mock location bisa dipilih di Android: aktifkan <b>Opsi Pengembang</b>, lalu buka <b>Select mock location app</b> / <b>Pilih aplikasi lokasi palsu</b> dan pilih <b>Mandala Net</b>.
-            Jika menu tidak muncul, pastikan Opsi Pengembang sudah aktif (ketuk Build Number 7x).
-          </InfoNote>
           {!native && <div style={{ fontSize: 12, color: 'var(--warn)' }}>Mode web: simulasi peta tetap bisa dipakai, tapi mock GPS native Android hanya aktif di APK Android.</div>}
         </div>
       </SectionCard>

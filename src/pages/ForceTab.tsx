@@ -4,7 +4,7 @@ import BandReferencePanel from '../components/BandReferencePanel';
 import CarrierDirectoryPanel from '../components/CarrierDirectoryPanel';
 import SecretCodesPanel from '../components/SecretCodesPanel';
 import NetworkModeDecoder from '../components/NetworkModeDecoder';
-import { PageHeader, InfoNote } from '../components/ui';
+import { PageHeader } from '../components/ui';
 import * as bridge from '../lib/bridge';
 
 interface Props { onInfoClick?: () => void; }
@@ -76,9 +76,6 @@ export default function ForceTab({ onInfoClick }: Props) {
           <Zap size={17} /> Buka Pengaturan Seluler
         </button>
 
-        <InfoNote>
-          Ketersediaan menu Radio Info bergantung pada perangkat/ROM. Jika tidak bisa dibuka, gunakan Pengaturan Seluler.
-        </InfoNote>
       </div>
 
       <div className="card" style={{ padding: 18 }}>

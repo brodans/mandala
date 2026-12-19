@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Plus, Server, Trash2, Wifi } from 'lucide-react';
-import { SectionCard, InfoNote, Chip, Metric } from './ui';
+import { SectionCard, Chip, Metric } from './ui';
 import { showAlert } from '../lib/uiDialog';
 import type { SpeedTestServer } from '../types';
 
@@ -141,9 +141,6 @@ export default function SpeedServerPanel({
           </div>
         </div>
 
-        <InfoNote>
-          Mode <b>Auto (Terdekat)</b> mengukur ping tiap server lalu memilih latency terendah sebelum tes dimulai, sehingga server kustom dari jaringan lokal/VPS terdekat ikut dipertimbangkan. Ping server juga menampilkan jitter pada tes penuh.
-        </InfoNote>
       </div>
     </SectionCard>
   );

@@ -1,6 +1,6 @@
 import { useState } from 'react';
-import { LayoutGrid, RefreshCw, RotateCcw, Save, Smartphone } from 'lucide-react';
-import { SectionCard, Chip, InfoNote } from './ui';
+import { LayoutGrid, RefreshCw, RotateCcw, Save } from 'lucide-react';
+import { SectionCard, Chip } from './ui';
 import CustomSelect from './CustomSelect';
 import * as bridge from '../lib/bridge';
 import { showAlert } from '../lib/uiDialog';
@@ -155,10 +155,6 @@ export default function WifiWidgetCard() {
           <div style={{ fontSize: 11, color: 'var(--good)' }}>Tersimpan {new Date(savedAt).toLocaleTimeString('id-ID')}.</div>
         )}
 
-        <InfoNote>
-          <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}><Smartphone size={12} /> Widget Jaringan Android:</span> tambahkan widget <b>Mandala Wi-Fi</b> (nama provider) dari layar utama. Widget sekarang menampilkan jaringan aktif (Wi-Fi atau data seluler). Pengaturan disimpan di SharedPreferences Android
-          (<code style={{ fontFamily: 'var(--mono)', fontSize: 10.5 }}>mandala_wifi_widget</code>) dan dibaca langsung oleh provider widget; interval refresh memakai AlarmManager agar hemat baterai. Perubahan konektivitas memicu update otomatis.
-        </InfoNote>
       </div>
     </SectionCard>
   );

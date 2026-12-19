@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Contact, Eye, Play, RefreshCw, Settings, Square, PhoneCall } from 'lucide-react';
-import { Chip, Metric, InfoNote, PageHeader } from '../components/ui';
+import { Chip, Metric, PageHeader } from '../components/ui';
 import { useRedialer } from '../hooks/useRedialer';
 import { useRedialPresets } from '../hooks/useRedialPresets';
 import RedialPresetsCard from '../components/RedialPresetsCard';
@@ -182,9 +182,6 @@ export default function RedialerTab() {
       />
       <RedialSessionLogCard logs={sessionLogs} onClear={clearSessions} />
 
-      <InfoNote>
-        <b>Catatan:</b> Fitur auto-redial melakukan panggilan telepon nyata di Android. Gunakan secara bertanggung jawab dan pastikan nomor tujuan benar. Di mode web/demo, aksi panggilan disimulasikan.
-      </InfoNote>
     </div>
   );
 }

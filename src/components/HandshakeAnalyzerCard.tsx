@@ -11,7 +11,7 @@ import {
   ShieldCheck,
   Square,
 } from 'lucide-react';
-import { SectionCard, Metric, Chip, InfoNote, WarnNote, EmptyState, ProgressBar } from './ui';
+import { SectionCard, Metric, Chip, WarnNote, EmptyState, ProgressBar } from './ui';
 import {
   COMMON_WIFI_PASSWORDS,
   parseCapture,
@@ -335,14 +335,6 @@ export default function HandshakeAnalyzerCard() {
           </WarnNote>
         )}
 
-        {!analysis && !error && (
-          <InfoNote>
-            Fitur ini adalah versi native dari alur verifikasi handshake di <strong>wifi.py</strong> dan <strong>Fluxion Handshake
-            Snooper</strong>: file capture yang Anda buat sendiri (mis. dengan <code>airodump-ng</code>, <code>tcpdump</code>, atau
-            perangkat monitor mode) dianalisis langsung di perangkat — tanpa shell, tanpa upload, tanpa jaringan. Mandala tidak
-            menjalankan monitor mode, deauthentication, atau pembuatan access point palsu.
-          </InfoNote>
-        )}
 
         {analysis && (
           <>
@@ -641,11 +633,6 @@ export default function HandshakeAnalyzerCard() {
                       )}
                     </div>
 
-                    <InfoNote>
-                      Semua derivasi kunci (PBKDF2-HMAC-SHA1 4096 iterasi, PRF-512, MIC) berjalan lokal di WebCrypto perangkat. Uji
-                      wordlist dibatasi maksimal 20.000 baris per pengujian dan dapat dihentikan kapan saja. Temuan kata sandi lemah
-                      sebaiknya segera ditindaklanjuti dengan mengganti kata sandi Wi-Fi dan menonaktifkan WPS.
-                    </InfoNote>
                   </div>
                 )}
               </div>

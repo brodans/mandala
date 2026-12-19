@@ -782,10 +782,6 @@ export default function WifiAnalyzerCard() {
             <InfoNote>Snapshot menyimpan daftar AP lengkap (SSID, BSSID, RSSI, channel, frekuensi, keamanan, bandwidth) beserta ringkasan per band. Snapshot dapat diekspor/diimpor JSON, dimuat ulang ke analyzer (auto scan dijeda), dan dibandingkan dengan hasil scan live untuk melihat AP baru/hilang/perubahan RSSI & channel.</InfoNote>
           </div>
         )}
-
-        <div style={{ fontSize: 11, color: 'var(--muted)', lineHeight: 1.7 }}>
-          Fitur: scan AP, filter band/keamanan/RSSI, sort, grafik channel, rating & rencana channel (DFS/UNII/lebar kanal), time graph riwayat RSSI, detail AP, estimasi jarak, vendor/OUI lookup, bandingkan AP, export CSV/JSON, copy/share, snapshot lengkap (simpan/muat/export/import/bandingkan dengan scan live). Pada Android, hasil SSID/BSSID lengkap bergantung pada izin Lokasi dan Wi‑Fi/GPS aktif.
-        </div>
       </div>
     </SectionCard>
   );

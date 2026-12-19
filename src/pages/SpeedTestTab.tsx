@@ -144,13 +144,6 @@ export default function SpeedTestTab() {
         </SectionCard>
       )}
 
-      <SectionCard title="Tentang Tes" icon={<Info size={16} color="var(--accent)" />}>
-        <div style={{ color: 'var(--muted)', fontSize: 12.5, lineHeight: 1.75 }}>
-          Tes default menggunakan endpoint Cloudflare (dapat ditambah server kustom dengan CORS) untuk mengukur <b style={{ color: 'var(--text)' }}>ping</b> (rata-rata),{' '}
-          <b style={{ color: 'var(--text)' }}>jitter</b> (variasi), <b style={{ color: 'var(--text)' }}>packet loss</b> (estimasi),{' '}
-          <b style={{ color: 'var(--text)' }}>download</b> (multi-stream), <b style={{ color: 'var(--text)' }}>upload</b> (POST payload), serta <b style={{ color: 'var(--text)' }}>loaded ping</b> saat link jenuh untuk menilai bufferbloat. Durasi, jumlah thread, dan jumlah sampel ping dapat diatur dari Pengaturan Tes.
-        </div>
-      </SectionCard>
     </div>
   );
 }

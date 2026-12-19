@@ -1251,10 +1251,6 @@ export default function LocationMapCard() {
         <Metric label="Jarak Rute" value={fmtDist(totalRouteDist)} sub={`${waypoints.length} waypoint • ${routePoints.length} titik rute`} tone="var(--accent)" />
         <Metric label="Mode Rute" value={routePoints.length > 2 ? 'Road-following' : 'Garis lurus'} sub={routePoints.length > 2 ? 'OSRM / jalan nyata' : 'Tambah waypoint'} />
       </div>
-
-      <div style={{ marginTop: 12, fontSize: 12, color: 'var(--muted)', lineHeight: 1.7 }}>
-        Peta menggunakan <b style={{ color: 'var(--text)' }}>MapLibre GL</b> + OpenStreetMap (raster) yang ringan/stabil. Routing mengikuti jalan nyata via OSRM. Klik peta untuk menambah waypoint, drag untuk memindah, klik kanan pin untuk menghapus. Mode <b style={{ color: 'var(--text)' }}>Native Mock</b> (Android) menginjeksi lokasi ke sistem sehingga aplikasi lain membaca posisi palsu ini — aktifkan "Select mock location app" ke Mandala Net di Developer Options.
-      </div>
     </SectionCard>
   );
 }

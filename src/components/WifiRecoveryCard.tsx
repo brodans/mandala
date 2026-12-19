@@ -172,10 +172,6 @@ export default function WifiRecoveryCard() {
         </div>
       )}
 
-      <InfoNote>
-        Diagnostik ini membaca status adapter, transport, DNS/gateway, captive portal, dan validasi jaringan dari API Android secara lokal.
-        Aksi pemulihan (sambung ulang / toggle Wi-Fi) bersifat defensif untuk perangkat Anda sendiri; pada Android 10+ kontrol langsung bisa dibatasi sistem, sehingga aplikasi akan mengarahkan ke panel resmi bila diperlukan.
-      </InfoNote>
     </SectionCard>
   );
 }

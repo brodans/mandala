@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Camera, Download, Image as ImageIcon, MapPin, RefreshCw, Settings2, SwitchCamera, Trash2, Type } from 'lucide-react';
-import { PageHeader, SectionCard, InfoNote } from '../components/ui';
+import { PageHeader, SectionCard } from '../components/ui';
 import CustomSelect from '../components/CustomSelect';
 import { showAlert } from '../lib/uiDialog';
 import { saveImageBase64 } from '../lib/bridge';
@@ -539,9 +539,6 @@ export default function CameraTab() {
             Belum ada foto. Nyalakan kamera lalu klik <b>Ambil Foto + Watermark</b>.
           </div>
         )}
-        <InfoNote>
-          Default watermark: <b>MANDALA MAPS</b> dengan logo Mandala. Semua field bisa disesuaikan (judul, info, alamat, koordinat, warna, ukuran, logo). Kamera menggunakan izin browser/WebView perangkat.
-        </InfoNote>
       </SectionCard>
     </div>
   );
