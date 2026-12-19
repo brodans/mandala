@@ -38,7 +38,14 @@ class WifiWidgetProvider : AppWidgetProvider() {
 
     override fun onReceive(context: Context, intent: Intent) {
         super.onReceive(context, intent)
-        if (intent.action == ACTION_REFRESH_WIFI || intent.action == AppWidgetManager.ACTION_APPWIDGET_UPDATE) {
+        val action = intent.action ?: return
+        if (
+            action == ACTION_REFRESH_WIFI ||
+            action == AppWidgetManager.ACTION_APPWIDGET_UPDATE ||
+            action == "android.net.wifi.WIFI_STATE_CHANGED" ||
+            action == "android.net.conn.CONNECTIVITY_CHANGE" ||
+            action == "android.net.wifi.STATE_CHANGE"
+        ) {
             val mgr = AppWidgetManager.getInstance(context) ?: return
             val ids = mgr.getAppWidgetIds(ComponentName(context, WifiWidgetProvider::class.java))
             for (id in ids) updateWidget(context, mgr, id)

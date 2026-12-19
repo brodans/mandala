@@ -186,6 +186,9 @@ if (existsSync(manifestPath)) {
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
                 <action android:name="com.mandala.net.widget.REFRESH_WIFI" />
+                <action android:name="android.net.wifi.WIFI_STATE_CHANGED" />
+                <action android:name="android.net.conn.CONNECTIVITY_CHANGE" />
+                <action android:name="android.net.wifi.STATE_CHANGE" />
             </intent-filter>
             <meta-data
                 android:name="android.appwidget.provider"
