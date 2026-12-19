@@ -114,6 +114,9 @@ export default function RedialerTab() {
             <button className="btn-ghost" onClick={() => bridge.pickContact()} style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
               <Contact size={16} /> Kontak
             </button>
+            <button className="btn-ghost" onClick={() => { const n=(number||'').replace(/[^0-9+]/g,''); if(!n){ alert('Isi nomor dulu'); return;} window.location.href = `tel:${n}`; }} style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
+              <PhoneCall size={16} /> Tes Dial
+            </button>
           </div>
         </div>
       </div>
@@ -154,11 +157,16 @@ export default function RedialerTab() {
               </div>
             </div>
           </div>
-          {!(hasCallPerm && hasPhoneStatePerm) && (
-            <button className="btn-primary" onClick={() => { try { bridge.requestPhonePermission(); bridge.requestNotificationPermission(); } catch {} }} style={{ display: 'inline-flex', alignItems: 'center', gap: 8, padding: '8px 12px' }}>
-              Beri Izin Telepon
+          <div style={{ display:'flex', gap:8, flexWrap:'wrap' }}>
+            {!(hasCallPerm && hasPhoneStatePerm) && (
+              <button className="btn-primary" onClick={() => { try { bridge.requestPhonePermission(); bridge.requestNotificationPermission(); } catch {} }} style={{ display: 'inline-flex', alignItems: 'center', gap: 8, padding: '8px 12px' }}>
+                Beri Izin Telepon
+              </button>
+            )}
+            <button className="btn-ghost" onClick={() => { try { bridge.openAppSettings(); } catch {} }} style={{ display: 'inline-flex', alignItems: 'center', gap: 8, padding: '8px 12px' }}>
+              Pengaturan App
             </button>
-          )}
+          </div>
         </div>
       </div>
 
