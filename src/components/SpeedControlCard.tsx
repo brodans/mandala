@@ -41,7 +41,19 @@ export default function SpeedControlCard({ state, serverId, setServerId, servers
 
         <div style={{ padding: '8px 0 2px' }}>
           <SpeedGauge value={gaugeValue} phase={state.phase} />
-          <div style={{ textAlign: 'center', marginTop: 6, color: 'var(--muted)', fontSize: 13, lineHeight: 1.6 }}>
+          <div style={{ display:'flex', justifyContent:'center', gap:8, flexWrap:'wrap', marginTop: 10 }}>
+            {[
+              ['ping','Ping'],
+              ['download','Download'],
+              ['upload','Upload'],
+            ].map(([k,label]) => {
+              const active = state.phase === k;
+              const done = (k==='ping' && (state.phase==='download'||state.phase==='upload'||state.phase==='complete')) || (k==='download' && (state.phase==='upload'||state.phase==='complete')) || (k==='upload' && state.phase==='complete');
+              const color = k==='download' ? '#22c55e' : k==='upload' ? '#f59e0b' : 'var(--accent)';
+              return <span key={k} className="chip" style={{ color: active||done ? color : 'var(--muted)', borderColor: active||done ? `color-mix(in srgb, ${color} 35%, transparent)` : undefined, fontWeight: 800 }}>{done ? '✓ ' : active ? '• ' : ''}{label}</span>;
+            })}
+          </div>
+          <div style={{ textAlign: 'center', marginTop: 8, color: 'var(--muted)', fontSize: 13, lineHeight: 1.6 }}>
             {running
               ? <span>Proses: <b style={{ color: 'var(--text)' }}>{phaseLabel[state.phase]}</b> ({Math.round(state.progress * 100)}%)</span>
               : (state.phase === 'complete'
