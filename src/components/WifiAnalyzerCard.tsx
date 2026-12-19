@@ -1,231 +1,510 @@
 import CustomSelect from './CustomSelect';
-import { useEffect, useMemo, useState } from 'react';
-import { Download, Radar, RefreshCw, Search, Wifi, Settings, MapPin } from 'lucide-react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { Copy, Download, Radar, RefreshCw, Search, Settings, Share2, Signal, Star, Wifi, WifiOff } from 'lucide-react';
 import { SectionCard, EmptyState, Chip, Metric } from './ui';
 import type { WifiNetwork } from '../types';
-import { getWifiScan } from '../lib/bridge';
+import { getWifiScan, hasPermission, requestLocationPermission, shareText } from '../lib/bridge';
 import * as bridge from '../lib/bridge';
 import { dbmLevel } from '../lib/format';
 import WifiChannelChart from './WifiChannelChart';
+import { showAlert } from '../lib/uiDialog';
 
-function freqBand(freq: number) {
-  if (!freq) return '-';
-  if (freq > 5000) return '5 GHz';
-  if (freq > 2400) return '2.4 GHz';
-  return `${freq} MHz`;
-}
-function bandKey(freq: number): 'all' | '2.4' | '5' {
+type ViewId = 'ap' | 'graph' | 'rating' | 'time';
+type SortKey = 'signal' | 'ssid' | 'channel' | 'security';
+type BandKey = 'all' | '2.4' | '5' | '6';
+
+function freqBand(freq: number): '2.4' | '5' | '6' | 'unknown' {
+  if (!freq) return 'unknown';
+  if (freq >= 5925) return '6';
   if (freq > 5000) return '5';
   if (freq > 2400) return '2.4';
-  return 'all';
+  return 'unknown';
 }
-
+function bandLabel(freq: number) {
+  const b = freqBand(freq);
+  if (b === '2.4') return '2.4 GHz';
+  if (b === '5') return '5 GHz';
+  if (b === '6') return '6 GHz';
+  return `${freq || 0} MHz`;
+}
+function channelWidth(freq: number, bw?: string) {
+  if (bw) return bw;
+  if (freqBand(freq) === '2.4') return '20 MHz';
+  if (freqBand(freq) === '5') return '20/40/80 MHz';
+  return '-';
+}
+function estimateDistanceMeters(dbm: number, freqMHz: number) {
+  // FSPL-based rough estimate (indoor-ish): d = 10 ^ ((27.55 - 20log10(f) + |RSSI|) / 20)
+  if (!freqMHz || !dbm || dbm <= -127) return null;
+  const exp = (27.55 - (20 * Math.log10(freqMHz)) + Math.abs(dbm)) / 20;
+  const d = Math.pow(10, exp);
+  if (!isFinite(d) || d < 0) return null;
+  return d;
+}
+function fmtDistance(dbm: number, freqMHz: number) {
+  const d = estimateDistanceMeters(dbm, freqMHz);
+  if (d == null) return '-';
+  if (d < 1) return `${(d * 100).toFixed(0)} cm`;
+  if (d < 100) return `${d.toFixed(1)} m`;
+  return `${(d / 1000).toFixed(2)} km`;
+}
 function securityAudit(sec: string) {
   const s = (sec || '').toUpperCase();
-  if (!s || s === 'UNKNOWN') return { label: 'Unknown', tone: 'var(--muted)', note: 'Tipe keamanan tidak terbaca.' };
-  if (s.includes('WPA3')) return { label: 'Aman (WPA3)', tone: 'var(--good)', note: 'Enkripsi modern.' };
-  if (s.includes('WPA2') || s.includes('WPA')) return { label: 'Cukup Aman', tone: '#84cc16', note: 'Gunakan password kuat & nonaktifkan WPS bila perlu.' };
-  if (s.includes('WEP')) return { label: 'Risiko Tinggi (WEP)', tone: 'var(--bad)', note: 'WEP lemah; sebaiknya upgrade ke WPA2/WPA3.' };
-  if (s.includes('OPEN') || s.includes('NONE') || s.includes('ESS')) return { label: 'Risiko Tinggi (Open)', tone: 'var(--bad)', note: 'Jaringan terbuka; hindari transaksi sensitif tanpa VPN.' };
-  return { label: 'Perlu Cek', tone: 'var(--warn)', note: 'Periksa konfigurasi keamanan router.' };
+  if (!s || s === 'UNKNOWN') return { label: 'Unknown', tone: 'var(--muted)', score: 0, note: 'Tipe keamanan tidak terbaca.' };
+  if (s.includes('WPA3')) return { label: 'Aman (WPA3)', tone: 'var(--good)', score: 4, note: 'Enkripsi modern, paling aman.' };
+  if (s.includes('WPA2')) return { label: 'Cukup Aman (WPA2)', tone: '#84cc16', score: 3, note: 'Aman untuk umum, gunakan password kuat.' };
+  if (s.includes('WPA')) return { label: 'Lemah (WPA)', tone: 'var(--warn)', score: 2, note: 'Standar lama, rawan.' };
+  if (s.includes('WEP')) return { label: 'Tidak Aman (WEP)', tone: 'var(--bad)', score: 1, note: 'Sangat mudah dibobol.' };
+  if (s.includes('OPEN') || s.includes('NONE')) return { label: 'Terbuka', tone: 'var(--bad)', score: 0, note: 'Tanpa enkripsi. Hindari transaksi sensitif.' };
+  return { label: sec, tone: 'var(--muted)', score: 1, note: 'Periksa konfigurasi router.' };
+}
+function signalScore(rssi: number) {
+  // 0..100
+  if (rssi >= -50) return 100;
+  if (rssi <= -100) return 0;
+  return Math.round(2 * (rssi + 100));
+}
+function channelFor(freq: number) {
+  if (!freq) return 0;
+  if (freq === 2484) return 14;
+  if (freq >= 2412 && freq <= 2484) return Math.round((freq - 2412) / 5) + 1;
+  if (freq >= 5000 && freq <= 5900) return Math.round((freq - 5000) / 5);
+  if (freq >= 5925) return Math.round((freq - 5950) / 5) + 1;
+  return 0;
+}
+function vendorFromBssid(bssid: string) {
+  // small built-in OUI hints (common vendors) for useful display without external DB
+  const oui = (bssid || '').toUpperCase().replace(/[^A-F0-9]/g, '').slice(0, 6);
+  const map: Record<string, string> = {
+    '001A2B':'Cisco','000C29':'VMware','3C5AB4':'Google','F4F5E8':'Google','001422':'Dell','B827EB':'Raspberry Pi',
+    'D850E6':'ASUSTeK','F0ADF7':'Huawei','FC48EF':'Huawei','2C957F':'zte','A4E597':'Huawei','60E327':'TP-Link',
+    '50C7BF':'TP-Link','30B5C2':'TP-Link','C025E9':'TP-Link','1C3BF3':'TP-Link','54AF97':'TP-Link','B0BE76':'TP-Link',
+    'C83A35':'Tenda','D8FEF3':'Xiaomi','64CC2E':'Xiaomi','3CCD57':'Xiaomi','286C07':'Xiaomi','F8A45F':'Xiaomi',
+    'E0B9A5':'Ubiquiti','24A43C':'Ubiquiti','7483C2':'Ubiquiti','00259C':'Cisco-Linksys','001D7E':'Cisco-Linksys',
+    'F81EDF':'Apple','A45E60':'Apple','D0C5F3':'Apple','88E9FE':'Apple','7C9A54':'Apple',
+    '001122':'Sample','001B63':'Apple','0C2C54':'Huawei'
+  };
+  return map[oui] || '';
 }
 
+type WifiRow = WifiNetwork & { _band: ReturnType<typeof freqBand>; _score: number; _sec: ReturnType<typeof securityAudit>; _dist: string; _vendor: string; _ch: number };
 
 export default function WifiAnalyzerCard() {
-  const [nets, setNets] = useState<WifiNetwork[]>([]);
+  const [networks, setNetworks] = useState<WifiNetwork[]>([]);
   const [loading, setLoading] = useState(false);
   const [query, setQuery] = useState('');
-  const [band, setBand] = useState<'all' | '2.4' | '5'>('all');
-  const [sortBy, setSortBy] = useState<'rssi' | 'channel' | 'ssid'>('rssi');
-  const [lastScan, setLastScan] = useState<number | null>(null);
+  const [band, setBand] = useState<BandKey>('all');
+  const [sortBy, setSortBy] = useState<SortKey>('signal');
+  const [view, setView] = useState<ViewId>('ap');
+  const [onlySecure, setOnlySecure] = useState(false);
+  const [minRssi, setMinRssi] = useState(-100);
+  const [autoScan, setAutoScan] = useState(true);
+  const [intervalSec, setIntervalSec] = useState(10);
+  const [selected, setSelected] = useState<string>('');
+  const [history, setHistory] = useState<Record<string, { t: number; rssi: number }[]>>({});
+  const lastScanRef = useRef<number>(0);
 
-  const scan = async () => {
+  const refresh = async () => {
     setLoading(true);
     try {
-      const list = await getWifiScan();
-      setNets([...list]);
-      setLastScan(Date.now());
-    } finally {
-      setLoading(false);
-    }
+      const data = await getWifiScan();
+      const arr = Array.isArray(data) ? data : [];
+      setNetworks(arr);
+      const t = Date.now();
+      lastScanRef.current = t;
+      setHistory(prev => {
+        const next = { ...prev };
+        for (const n of arr) {
+          const key = n.bssid || `${n.ssid}|${n.frequency}`;
+          const list = (next[key] || []).slice(-29);
+          list.push({ t, rssi: n.rssi ?? -127 });
+          next[key] = list;
+        }
+        // prune old keys not seen recently
+        const seen = new Set(arr.map(n => n.bssid || `${n.ssid}|${n.frequency}`));
+        for (const k of Object.keys(next)) {
+          if (!seen.has(k) && next[k].length && (t - next[k][next[k].length-1].t) > 120000) delete next[k];
+        }
+        return next;
+      });
+    } finally { setLoading(false); }
   };
 
-  useEffect(() => { scan(); }, []);
+  useEffect(() => { refresh().catch(() => {}); }, []);
   useEffect(() => {
-    const id = window.setInterval(() => { scan(); }, 15000);
-    return () => window.clearInterval(id);
-  }, []);
+    if (!autoScan) return;
+    const ms = Math.max(3, intervalSec) * 1000;
+    const t = setInterval(() => { refresh().catch(() => {}); }, ms);
+    return () => clearInterval(t);
+  }, [autoScan, intervalSec]);
+
+  const rows: WifiRow[] = useMemo(() => {
+    return (networks || []).map(n => {
+      const _band = freqBand(n.frequency);
+      return {
+        ...n,
+        channel: n.channel || channelFor(n.frequency),
+        _band,
+        _score: signalScore(n.rssi ?? -127),
+        _sec: securityAudit(n.security),
+        _dist: fmtDistance(n.rssi ?? -127, n.frequency),
+        _vendor: vendorFromBssid(n.bssid),
+        _ch: n.channel || channelFor(n.frequency),
+      };
+    });
+  }, [networks]);
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
-    let list = nets.filter(n => {
-      if (band !== 'all' && bandKey(n.frequency) !== band) return false;
-      if (!q) return true;
-      return (n.ssid || '').toLowerCase().includes(q) || (n.bssid || '').toLowerCase().includes(q) || String(n.channel).includes(q);
+    let list = rows.filter((n) => {
+      if (band !== 'all' && n._band !== band) return false;
+      if ((n.rssi ?? -127) < minRssi) return false;
+      if (onlySecure && (n._sec.score <= 1)) return false;
+      if (q) {
+        const hay = `${n.ssid} ${n.bssid} ${n.security} ${n._vendor} ${n._ch}`.toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
     });
     list.sort((a,b) => {
-      if (sortBy === 'rssi') return b.rssi - a.rssi;
-      if (sortBy === 'channel') return (a.channel || 999) - (b.channel || 999) || b.rssi - a.rssi;
-      return (a.ssid || 'zzz').localeCompare(b.ssid || 'zzz');
+      if (sortBy === 'signal') return (b.rssi - a.rssi) || a.ssid.localeCompare(b.ssid);
+      if (sortBy === 'ssid') return (a.ssid || '~').localeCompare(b.ssid || '~');
+      if (sortBy === 'channel') return (a._ch - b._ch) || (b.rssi - a.rssi);
+      if (sortBy === 'security') return (b._sec.score - a._sec.score) || (b.rssi - a.rssi);
+      return 0;
     });
     return list;
-  }, [nets, query, band, sortBy]);
+  }, [rows, query, band, minRssi, onlySecure, sortBy]);
 
-  const stats = useMemo(() => {
-    const total = nets.length;
-    const g24 = nets.filter(n => bandKey(n.frequency) === '2.4').length;
-    const g5 = nets.filter(n => bandKey(n.frequency) === '5').length;
-    const best = [...nets].sort((a,b)=>b.rssi-a.rssi)[0];
-    const risky = nets.filter(n => {
-      const t = securityAudit(n.security).label;
-      return t.startsWith('Risiko Tinggi');
-    }).length;
-    return { total, g24, g5, risky, bestRssi: best?.rssi ?? null };
-  }, [nets]);
+  const selectedNet = useMemo(() => filtered.find(n => (n.bssid || n.ssid) === selected) || filtered[0] || null, [filtered, selected]);
+  useEffect(() => { if (!selected && filtered[0]) setSelected(filtered[0].bssid || filtered[0].ssid); }, [filtered, selected]);
 
-  const channels = new Map<number, number>();
-  for (const n of filtered) {
-    const ch = n.channel || 0;
-    if (ch > 0) channels.set(ch, (channels.get(ch) || 0) + 1);
-  }
-  const channelEntries = [...channels.entries()].sort((a,b) => a[0]-b[0]).slice(0, 24);
+  const summary = useMemo(() => {
+    const all = filtered;
+    const best = [...all].sort((a,b)=>b.rssi-a.rssi)[0];
+    const chCount: Record<number, number> = {};
+    for (const n of all) { if (n._ch > 0) chCount[n._ch] = (chCount[n._ch] || 0) + 1; }
+    const crowded = Object.entries(chCount).sort((a,b)=>Number(b[1])-Number(a[1]))[0];
+    return {
+      total: all.length,
+      strong: all.filter(n => n.rssi >= -60).length,
+      open: all.filter(n => n._sec.score === 0).length,
+      bestName: best?.ssid || '-',
+      bestRssi: best?.rssi ?? null,
+      crowded: crowded ? `CH ${crowded[0]} (${crowded[1]} AP)` : '-',
+    };
+  }, [filtered]);
+
+  const channelRatings = useMemo(() => {
+    const byBand: Record<'2.4'|'5'|'6', Record<number, { count:number; maxRssi:number; score:number }>> = { '2.4':{}, '5':{}, '6':{} };
+    for (const n of rows) {
+      if (n._band === 'unknown' || !n._ch) continue;
+      const m = byBand[n._band];
+      if (!m[n._ch]) m[n._ch] = { count:0, maxRssi:-127, score:0 };
+      m[n._ch].count += 1;
+      m[n._ch].maxRssi = Math.max(m[n._ch].maxRssi, n.rssi);
+    }
+    for (const b of ['2.4','5','6'] as const) {
+      for (const k of Object.keys(byBand[b])) {
+        const it = byBand[b][Number(k)];
+        // lower count and weaker max RSSI => better channel (less congestion/interference)
+        const congestionPenalty = it.count * 12;
+        const strengthPenalty = Math.max(0, 100 + it.maxRssi); // stronger neighbor = more interference
+        it.score = Math.max(0, 100 - congestionPenalty - Math.round(strengthPenalty * 0.35));
+      }
+    }
+    return byBand;
+  }, [rows]);
+
+  const recommendations = useMemo(() => {
+    const pick = (b: '2.4'|'5'|'6') => Object.entries(channelRatings[b])
+      .map(([ch, v]) => ({ ch: Number(ch), ...v }))
+      .sort((a,b)=> (b.score-a.score) || (a.count-b.count) || (a.maxRssi-b.maxRssi))[0];
+    return { '2.4': pick('2.4'), '5': pick('5'), '6': pick('6') };
+  }, [channelRatings]);
 
   const exportJson = () => {
-    const payload = {
-      scannedAt: lastScan,
-      networks: filtered.map(n => ({ ...n, audit: securityAudit(n.security) })),
-      summary: {
-        total: stats.total,
-        risky: stats.risky,
-        bestRssi: stats.bestRssi,
-      }
-    };
-    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
-    const url = URL.createObjectURL(blob);
+    const blob = new Blob([JSON.stringify({ exportedAt: new Date().toISOString(), networks: filtered }, null, 2)], { type: 'application/json' });
     const a = document.createElement('a');
-    a.href = url; a.download = 'mandala-wifi-audit.json'; a.click();
-    URL.revokeObjectURL(url);
+    a.href = URL.createObjectURL(blob);
+    a.download = `mandala-wifi-scan-${Date.now()}.json`;
+    a.click();
+    URL.revokeObjectURL(a.href);
   };
+
+  const exportCsv = () => {
+    const header = ['SSID','BSSID','Vendor','RSSI(dBm)','Quality(%)','Band','Channel','Frequency(MHz)','Security','DistanceEst','Bandwidth'];
+    const lines = filtered.map(n => [n.ssid, n.bssid, n._vendor, n.rssi, n._score, bandLabel(n.frequency), n._ch, n.frequency, n.security, n._dist, n.bandwidth || channelWidth(n.frequency)]
+      .map(v => `"${String(v ?? '').replace(/"/g,'""')}"`).join(','));
+    const blob = new Blob([header.join(',') + '\n' + lines.join('\n')], { type: 'text/csv;charset=utf-8;' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `mandala-wifi-scan-${Date.now()}.csv`;
+    a.click();
+    URL.revokeObjectURL(a.href);
+  };
+
+  const copySelected = async () => {
+    if (!selectedNet) return;
+    const text = [
+      `SSID: ${selectedNet.ssid || '(hidden)'}`,
+      `BSSID: ${selectedNet.bssid}`,
+      `Vendor: ${selectedNet._vendor || '-'}`,
+      `RSSI: ${selectedNet.rssi} dBm (${selectedNet._score}%)`,
+      `Band: ${bandLabel(selectedNet.frequency)}`,
+      `Channel: ${selectedNet._ch || '-'}`,
+      `Frequency: ${selectedNet.frequency} MHz`,
+      `Security: ${selectedNet.security}`,
+      `Bandwidth: ${selectedNet.bandwidth || channelWidth(selectedNet.frequency)}`,
+      `Distance (estimasi): ${selectedNet._dist}`,
+      `Scan: ${new Date(lastScanRef.current || Date.now()).toLocaleString()}`,
+    ].join('\n');
+    await shareText(text);
+    try { await navigator.clipboard?.writeText(text); } catch {}
+  };
+
+  const timeSeriesKeys = useMemo(() => {
+    // top 5 strongest in current filter
+    return [...filtered].sort((a,b)=>b.rssi-a.rssi).slice(0,5).map(n => n.bssid || `${n.ssid}|${n.frequency}`);
+  }, [filtered]);
+
+  const timeGraph = useMemo(() => {
+    const keys = timeSeriesKeys;
+    const labels = keys.map(k => {
+      const n = rows.find(x => (x.bssid || `${x.ssid}|${x.frequency}`) === k);
+      return n ? (n.ssid || n.bssid) : k;
+    });
+    const series = keys.map(k => (history[k] || []).map(p => p.rssi));
+    const maxLen = Math.max(2, ...series.map(s => s.length));
+    return { keys, labels, series, maxLen };
+  }, [timeSeriesKeys, history, rows]);
+
+  const permOk = hasPermission('android.permission.ACCESS_FINE_LOCATION');
 
   return (
     <SectionCard
-      title="Wi-Fi Analyzer (Scan Sekitar)"
-      icon={<Radar size={16} />}
+      title="Wi-Fi Analyzer"
+      icon={<Radar size={18} color="var(--accent)" />}
       right={
-        <div style={{ display:'flex', gap:8 }}>
-          <button className="btn-ghost" onClick={exportJson} style={{ padding: '8px 10px' }} title="Export JSON"><Download size={14} /></button>
-          <button className="btn-ghost" onClick={scan} style={{ padding: '8px 10px', display:'inline-flex', alignItems:'center', gap:8 }}><RefreshCw size={14} className={loading ? 'spin' : ''} /> Scan</button>
+        <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+          <Chip tone="var(--accent)">{filtered.length} AP</Chip>
+          <button className="btn-ghost" onClick={refresh} disabled={loading} style={{ display: 'inline-flex', alignItems: 'center', gap: 6, padding: '7px 10px' }}>
+            <RefreshCw size={14} className={loading ? 'spin' : ''} /> {loading ? 'Scanning...' : 'Scan'}
+          </button>
         </div>
       }
     >
-      <div style={{ marginBottom: 12, fontSize: 12, color: 'var(--muted)', lineHeight: 1.7 }}>
-        Scan legal jaringan Wi-Fi sekitar (SSID/BSSID/RSSI/channel/security). Di browser tampil data demo untuk preview; di Android memakai hasil scan perangkat (izin lokasi diperlukan).
-      </div>
-      <div style={{ display:'flex', gap:8, flexWrap:'wrap', marginBottom: 12 }}>
-        <button className="btn-ghost" onClick={() => bridge.requestLocationPermission()} style={{ padding:'8px 10px', display:'inline-flex', alignItems:'center', gap:6 }}><MapPin size={14}/> Izin Lokasi</button>
-        <button className="btn-ghost" onClick={() => bridge.openNetworkSettings()} style={{ padding:'8px 10px', display:'inline-flex', alignItems:'center', gap:6 }}><Settings size={14}/> Pengaturan Wi-Fi</button>
-      </div>
-
-      <div style={{ display:'grid', gridTemplateColumns:'repeat(auto-fit, minmax(120px, 1fr))', gap:10, marginBottom: 12 }}>
-        <Metric label="Total" value={stats.total} sub="Jaringan" />
-        <Metric label="2.4 GHz" value={stats.g24} sub="Jaringan" />
-        <Metric label="5 GHz" value={stats.g5} sub="Jaringan" />
-        <Metric label="Risiko Tinggi" value={stats.risky} sub="Open/WEP" tone={stats.risky > 0 ? 'var(--bad)' : 'var(--good)'} />
-        <Metric label="Sinyal Terbaik" value={stats.bestRssi != null ? `${stats.bestRssi} dBm` : '-'} sub={lastScan ? new Date(lastScan).toLocaleTimeString('id-ID') : '-'} />
-      </div>
-
-      <div style={{ display:'flex', gap:10, flexWrap:'wrap', marginBottom: 12 }}>
-        <div style={{ position:'relative', flex:'1 1 220px' }}>
-          <Search size={15} color="var(--muted2)" style={{ position:'absolute', left:12, top:12 }} />
-          <input className="input" placeholder="Cari SSID / BSSID / channel..." value={query} onChange={e=>setQuery(e.target.value)} style={{ paddingLeft: 36 }} />
-        </div>
-        <CustomSelect
-          value={band}
-          onChange={(v)=>setBand(v as any)}
-          options={[
-            { value: 'all', label: 'Semua Band' },
-            { value: '2.4', label: '2.4 GHz' },
-            { value: '5', label: '5 GHz' },
-          ]}
-          style={{ width: 150, flex: '0 0 150px' }}
-        />
-        <CustomSelect
-          value={sortBy}
-          onChange={(v)=>setSortBy(v as any)}
-          options={[
-            { value: 'rssi', label: 'Sort: Sinyal' },
-            { value: 'channel', label: 'Sort: Channel' },
-            { value: 'ssid', label: 'Sort: SSID' },
-          ]}
-          style={{ width: 160, flex: '0 0 160px' }}
-        />
-      </div>
-
-      {(stats.total > 0) && (
-        <div className="card-soft" style={{ padding: 12, marginBottom: 12, border:'1px solid var(--border-subtle)' }}>
-          <div style={{ fontSize: 11, fontWeight: 800, color: 'var(--accent)', marginBottom: 8, textTransform:'uppercase' }}>Audit Keamanan (Defensif)</div>
-          <div style={{ display:'grid', gap: 6, fontSize: 12, color: 'var(--muted)', lineHeight: 1.6 }}>
-            <div>• Jaringan berisiko tinggi (Open/WEP): <b style={{ color: stats.risky > 0 ? 'var(--bad)' : 'var(--good)' }}>{stats.risky}</b></div>
-            <div>• Rekomendasi: gunakan WPA2/WPA3, password kuat, nonaktifkan WPS, dan hindari transaksi sensitif pada Wi‑Fi terbuka.</div>
-            <div>• Catatan: fitur ini hanya audit/diagnostik legal untuk jaringan Anda sendiri.</div>
+      <div style={{ display: 'grid', gap: 12 }}>
+        {!permOk && (
+          <div style={{ display:'flex', gap:10, alignItems:'center', justifyContent:'space-between', padding: 12, borderRadius: 12, border:'1px solid color-mix(in srgb, var(--warn) 35%, transparent)', background:'color-mix(in srgb, var(--warn) 8%, transparent)', flexWrap:'wrap' }}>
+            <div style={{ fontSize: 12.5, color:'var(--text)', lineHeight: 1.6 }}>
+              Izin lokasi diperlukan agar Android menampilkan SSID/BSSID hasil scan Wi‑Fi secara lengkap.
+            </div>
+            <button className="btn-ghost" onClick={() => requestLocationPermission()} style={{ padding:'8px 10px' }}>Minta Izin Lokasi</button>
           </div>
-        </div>
-      )}
+        )}
 
-      {channelEntries.length > 0 && (
-        <div className="card-soft" style={{ padding: 12, marginBottom: 12 }}>
-          <div style={{ fontSize: 11, fontWeight: 800, color: 'var(--accent)', marginBottom: 8, textTransform:'uppercase' }}>Sebaran Channel (hasil filter)</div>
-          <div style={{ display:'flex', gap:8, alignItems:'flex-end', minHeight: 72, overflowX:'auto' }}>
-            {channelEntries.map(([ch, count]) => (
-              <div key={ch} style={{ display:'flex', flexDirection:'column', alignItems:'center', gap:6, minWidth: 28 }}>
-                <div style={{ fontSize: 10, color:'var(--muted)' }}>{count}</div>
-                <div style={{ width: 22, height: Math.max(10, count * 18), borderRadius: 6, background: 'linear-gradient(180deg,var(--accent),#2563eb)' }} />
-                <div style={{ fontSize: 10, color:'var(--muted2)' }}>{ch}</div>
-              </div>
+        <div className="card-soft" style={{ padding: 10 }}>
+          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+            {([
+              ['ap','Access Points'],
+              ['graph','Channel Graph'],
+              ['rating','Channel Rating'],
+              ['time','Time Graph'],
+            ] as [ViewId,string][]).map(([id,label]) => (
+              <button key={id} className={`pill-tab ${view===id?'active':''}`} onClick={() => setView(id)}>{label}</button>
             ))}
           </div>
         </div>
-      )}
 
-      <WifiChannelChart networks={nets} />
-      <div style={{ marginTop: 12 }} />
-      {filtered.length === 0 ? (
-        <EmptyState text={loading ? 'Memindai jaringan Wi-Fi...' : 'Tidak ada jaringan yang cocok.'} />
-      ) : (
-        <div style={{ display: 'grid', gap: 8 }}>
-          {filtered.map((n, i) => {
-            const lvl = dbmLevel(n.rssi);
-            const quality = Math.max(0, Math.min(100, Math.round(((n.rssi - -100) / 70) * 100)));
-            return (
-              <div key={n.bssid + i} className="card-soft" style={{ padding: 12, display:'grid', gridTemplateColumns:'1fr auto', gap: 10, alignItems:'center' }}>
-                <div style={{ minWidth: 0 }}>
-                  <div style={{ display:'flex', alignItems:'center', gap:8 }}>
-                    <Wifi size={14} color={lvl.color} />
-                    <div style={{ fontWeight: 700, fontSize: 14, whiteSpace:'nowrap', overflow:'hidden', textOverflow:'ellipsis' }}>{n.ssid || '(Hidden SSID)'}</div>
+        <div style={{ display: 'grid', gap: 10, gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))' }}>
+          <label style={{ display: 'grid', gap: 6 }}>
+            <span style={{ fontSize: 11, color: 'var(--muted)', fontWeight: 700 }}>Cari (SSID/BSSID/Vendor/CH)</span>
+            <div style={{ position: 'relative' }}>
+              <Search size={14} style={{ position: 'absolute', left: 10, top: 11, color: 'var(--muted)' }} />
+              <input className="input" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Contoh: Mandala / TP-Link / 241..." style={{ paddingLeft: 30 }} />
+            </div>
+          </label>
+          <label style={{ display: 'grid', gap: 6 }}>
+            <span style={{ fontSize: 11, color: 'var(--muted)', fontWeight: 700 }}>Band</span>
+            <CustomSelect value={band} onChange={(v) => setBand(v as BandKey)} options={[
+              { value: 'all', label: 'Semua Band' },
+              { value: '2.4', label: '2.4 GHz' },
+              { value: '5', label: '5 GHz' },
+              { value: '6', label: '6 GHz' },
+            ]} />
+          </label>
+          <label style={{ display: 'grid', gap: 6 }}>
+            <span style={{ fontSize: 11, color: 'var(--muted)', fontWeight: 700 }}>Sort</span>
+            <CustomSelect value={sortBy} onChange={(v) => setSortBy(v as SortKey)} options={[
+              { value: 'signal', label: 'Sinyal Terkuat' },
+              { value: 'ssid', label: 'Nama (SSID)' },
+              { value: 'channel', label: 'Channel' },
+              { value: 'security', label: 'Keamanan' },
+            ]} />
+          </label>
+          <label style={{ display: 'grid', gap: 6 }}>
+            <span style={{ fontSize: 11, color: 'var(--muted)', fontWeight: 700 }}>Min RSSI ({minRssi} dBm)</span>
+            <input type="range" min={-100} max={-30} step={1} value={minRssi} onChange={(e) => setMinRssi(Number(e.target.value))} />
+          </label>
+        </div>
+
+        <div style={{ display:'flex', gap: 8, flexWrap:'wrap', alignItems:'center' }}>
+          <button className={`chip ${autoScan ? 'active' : ''}`} style={{ cursor:'pointer', color: autoScan ? 'var(--accent)' : 'var(--muted)' }} onClick={() => setAutoScan(v=>!v)}>{autoScan ? '✓ ' : ''}Auto Scan</button>
+          <label style={{ display:'inline-flex', alignItems:'center', gap: 8, fontSize: 12, color:'var(--muted)' }}>
+            Interval
+            <select className="input" style={{ width: 90, padding:'6px 8px' }} value={intervalSec} onChange={(e)=>setIntervalSec(Number(e.target.value))}>
+              {[3,5,10,15,30,60].map(s => <option key={s} value={s}>{s}s</option>)}
+            </select>
+          </label>
+          <button className={`chip`} style={{ cursor:'pointer', color: onlySecure ? 'var(--good)' : 'var(--muted)' }} onClick={() => setOnlySecure(v=>!v)}>{onlySecure ? '✓ ' : ''}Sembunyikan Open/WEP</button>
+          <button className="btn-ghost" onClick={exportCsv} style={{ padding:'7px 10px', display:'inline-flex', gap:6, alignItems:'center' }}><Download size={14}/> CSV</button>
+          <button className="btn-ghost" onClick={exportJson} style={{ padding:'7px 10px', display:'inline-flex', gap:6, alignItems:'center' }}><Download size={14}/> JSON</button>
+          <button className="btn-ghost" onClick={copySelected} style={{ padding:'7px 10px', display:'inline-flex', gap:6, alignItems:'center' }}><Copy size={14}/> Copy Detail</button>
+        </div>
+
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0,1fr))', gap: 10 }}>
+          <Metric label="Terkuat" value={summary.bestRssi == null ? summary.bestName : `${summary.bestName}`} sub={summary.bestRssi == null ? '-' : `${summary.bestRssi} dBm`} />
+          <Metric label="Kualitas Sinyal Bagus" value={String(summary.strong)} sub={`dari ${summary.total} AP`} tone="var(--good)" />
+          <Metric label="Jaringan Terbuka" value={String(summary.open)} sub={summary.open > 0 ? 'Perlu perhatian' : 'Aman'} tone={summary.open > 0 ? 'var(--warn)' : 'var(--good)'} />
+          <Metric label="Channel Paling Padat" value={summary.crowded} sub="indikasi interferensi" />
+        </div>
+
+        {(view === 'graph' || view === 'ap') && <WifiChannelChart networks={filtered as any} />}
+
+        {view === 'rating' && (
+          <div className="card-soft" style={{ padding: 12, display:'grid', gap: 10 }}>
+            <div style={{ fontSize: 13, fontWeight: 800, color:'var(--text)' }}>Channel Rating (Rekomendasi)</div>
+            <div style={{ display:'grid', gridTemplateColumns:'repeat(auto-fit,minmax(180px,1fr))', gap: 10 }}>
+              {(['2.4','5','6'] as const).map(b => {
+                const rec = recommendations[b];
+                return (
+                  <div key={b} style={{ padding: 12, borderRadius: 12, border:'1px solid var(--border-subtle)', background:'rgba(255,255,255,0.02)' }}>
+                    <div style={{ fontSize: 11, color:'var(--muted)', fontWeight: 700 }}>{b} GHz</div>
+                    <div style={{ marginTop: 6, fontSize: 18, fontWeight: 900, color:'var(--text)' }}>{rec ? `CH ${rec.ch}` : '-'}</div>
+                    <div style={{ marginTop: 4, fontSize: 11, color:'var(--muted)' }}>{rec ? `Skor ${rec.score}/100 • ${rec.count} AP • max ${rec.maxRssi} dBm` : 'Tidak ada data'}</div>
                   </div>
-                  <div style={{ fontSize: 11, color:'var(--muted)', marginTop: 4, wordBreak:'break-all' }}>{n.bssid}</div>
-                  <div style={{ display:'flex', gap:6, flexWrap:'wrap', marginTop: 8 }}>
-                    <Chip>{freqBand(n.frequency)}</Chip>
-                    <Chip>CH {n.channel || '-'}</Chip>
-                    <Chip>{n.frequency ? `${n.frequency} MHz` : '-'}</Chip>
-                    <Chip>{n.security || 'Unknown'}</Chip>
-                    {(() => { const a = securityAudit(n.security); return <Chip tone={a.tone}>{a.label}</Chip>; })()}
-                  </div>
-                  {(() => { const a = securityAudit(n.security); return <div style={{ marginTop: 6, fontSize: 10.5, color: a.tone, lineHeight: 1.5 }}>{a.note}</div>; })()}
-                  <div style={{ marginTop: 8 }}>
-                    <div className="progress-track" style={{ height: 6 }}><div className="progress-fill" style={{ width: `${quality}%`, background: `linear-gradient(90deg, ${lvl.color}, var(--accent))` }} /></div>
-                  </div>
-                </div>
-                <div style={{ textAlign:'right', minWidth: 84 }}>
-                  <div style={{ fontWeight: 800, color: lvl.color }}>{n.rssi} dBm</div>
-                  <div style={{ fontSize: 11, color:'var(--muted)', marginTop: 4 }}>{lvl.label}</div>
-                  <div style={{ fontSize: 11, color:'var(--muted2)', marginTop: 4 }}>{quality}%</div>
+                );
+              })}
+            </div>
+            <div style={{ overflowX:'auto' }}>
+              <table style={{ width:'100%', borderCollapse:'collapse', fontSize:12 }}>
+                <thead><tr style={{ color:'var(--muted)', textAlign:'left' }}>
+                  <th style={{ padding:'8px 6px' }}>Band</th><th style={{ padding:'8px 6px' }}>Channel</th><th style={{ padding:'8px 6px' }}>AP</th><th style={{ padding:'8px 6px' }}>Max RSSI</th><th style={{ padding:'8px 6px' }}>Skor</th>
+                </tr></thead>
+                <tbody>
+                  {(['2.4','5','6'] as const).flatMap(b => Object.entries(channelRatings[b]).map(([ch,v]) => ({ b, ch:Number(ch), ...v })))
+                    .sort((a,b)=> (b.score-a.score) || (a.b.localeCompare(b.b)) || (a.ch-b.ch))
+                    .slice(0,30)
+                    .map((r, i) => (
+                      <tr key={`${r.b}-${r.ch}-${i}`} style={{ borderTop:'1px solid var(--border-subtle)' }}>
+                        <td style={{ padding:'8px 6px' }}>{r.b} GHz</td>
+                        <td style={{ padding:'8px 6px', fontWeight:700 }}>{r.ch}</td>
+                        <td style={{ padding:'8px 6px' }}>{r.count}</td>
+                        <td style={{ padding:'8px 6px' }}>{r.maxRssi} dBm</td>
+                        <td style={{ padding:'8px 6px', color: r.score>=70?'var(--good)':r.score>=40?'var(--warn)':'var(--bad)', fontWeight:800 }}>{r.score}</td>
+                      </tr>
+                    ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        )}
+
+        {view === 'time' && (
+          <div className="card-soft" style={{ padding: 12, display:'grid', gap: 10 }}>
+            <div style={{ fontSize: 13, fontWeight: 800, color:'var(--text)' }}>Time Graph (Riwayat RSSI)</div>
+            <div style={{ fontSize: 11.5, color:'var(--muted)' }}>Menampilkan hingga 5 AP terkuat dari hasil filter (riwayat lokal selama sesi scan).</div>
+            {timeGraph.series.length === 0 ? <EmptyState text="Belum ada data riwayat. Aktifkan auto scan atau tekan Scan." /> : (
+              <div style={{ overflowX:'auto' }}>
+                <svg viewBox={`0 0 700 260`} style={{ width:'100%', minWidth: 520, height: 260, display:'block', background:'rgba(0,0,0,0.15)', borderRadius: 12, border:'1px solid var(--border-subtle)' }}>
+                  {[ -30,-50,-70,-90 ].map((dbm, i) => {
+                    const y = 20 + ((dbm - (-30)) / (-90 - (-30))) * 200;
+                    return <g key={i}><line x1={40} y1={y} x2={680} y2={y} stroke="rgba(255,255,255,0.08)" /><text x={6} y={y+4} fill="rgba(255,255,255,0.45)" fontSize="10">{dbm}</text></g>;
+                  })}
+                  {timeGraph.series.map((serie, idx) => {
+                    const colors = ['#00e5ff','#84cc16','#facc15','#fb7185','#a78bfa'];
+                    const color = colors[idx % colors.length];
+                    const pts = serie.map((v, i) => {
+                      const x = 40 + (i * (640 / Math.max(1, (timeGraph.maxLen - 1))));
+                      const y = 20 + ((v - (-30)) / (-90 - (-30))) * 200;
+                      return `${x},${Math.max(20, Math.min(220, y))}`;
+                    }).join(' ');
+                    return <g key={idx}><polyline fill="none" stroke={color} strokeWidth="2.2" points={pts} />{serie.length>0 && <circle cx={40 + ((serie.length-1) * (640 / Math.max(1,(timeGraph.maxLen-1))))} cy={Math.max(20, Math.min(220, 20 + ((serie[serie.length-1]-(-30))/(-90-(-30)))*200))} r="3" fill={color} />}</g>;
+                  })}
+                </svg>
+                <div style={{ display:'flex', gap: 10, flexWrap:'wrap', marginTop: 8 }}>
+                  {timeGraph.labels.map((l, i) => {
+                    const colors = ['#00e5ff','#84cc16','#facc15','#fb7185','#a78bfa'];
+                    return <span key={i} style={{ fontSize: 11, color: colors[i % colors.length], display:'inline-flex', alignItems:'center', gap: 6 }}><span style={{ width:10,height:10,borderRadius:999,background:colors[i%colors.length], display:'inline-block' }} />{l || '(hidden)'}</span>;
+                  })}
                 </div>
               </div>
+            )}
+          </div>
+        )}
+
+        <div style={{ display: 'grid', gap: 10 }}>
+          {filtered.length === 0 && !loading ? <EmptyState text="Tidak ada jaringan Wi-Fi terdeteksi. Pastikan izin lokasi aktif, GPS/Wi-Fi menyala, lalu tekan Scan." /> : null}
+          {view !== 'time' && filtered.map((n, idx) => {
+            const q = dbmLevel(n.rssi);
+            const sec = n._sec;
+            const active = (selectedNet && (selectedNet.bssid || selectedNet.ssid) === (n.bssid || n.ssid));
+            return (
+              <button key={`${n.bssid}-${idx}`} onClick={() => setSelected(n.bssid || n.ssid)} style={{ textAlign:'left', padding: 14, borderRadius: 14, border: `1px solid ${active ? 'color-mix(in srgb, var(--accent) 40%, transparent)' : 'var(--border-subtle)'}`, background: active ? 'color-mix(in srgb, var(--accent) 8%, transparent)' : 'rgba(255,255,255,0.02)', cursor:'pointer' }}>
+                <div style={{ display: 'flex', gap: 12, alignItems: 'flex-start', justifyContent: 'space-between', flexWrap: 'wrap' }}>
+                  <div style={{ display: 'flex', gap: 12, alignItems: 'flex-start', minWidth: 0 }}>
+                    <div style={{ width: 38, height: 38, borderRadius: 12, display: 'flex', alignItems: 'center', justifyContent: 'center', background: `${q.color}18`, border: `1px solid ${q.color}33`, flexShrink: 0 }}>
+                      {n.rssi > -70 ? <Wifi size={18} color={q.color} /> : <WifiOff size={18} color={q.color} />}
+                    </div>
+                    <div style={{ minWidth: 0 }}>
+                      <div style={{ fontWeight: 800, color: 'var(--text)', fontSize: 14, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                        {n.ssid || <span style={{ color: 'var(--muted)', fontStyle: 'italic' }}>(Hidden SSID)</span>}
+                      </div>
+                      <div style={{ fontSize: 11, color: 'var(--muted)', marginTop: 3, fontFamily: 'var(--mono)', wordBreak:'break-all' }}>{n.bssid}{n._vendor ? ` • ${n._vendor}` : ''}</div>
+                      <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 8 }}>
+                        <span className="chip">{bandLabel(n.frequency)} • CH {n._ch || '-'}</span>
+                        <span className="chip">{n.frequency} MHz</span>
+                        <span className="chip">{n.bandwidth || channelWidth(n.frequency)}</span>
+                        <span className="chip" style={{ color: sec.tone, borderColor: `color-mix(in srgb, ${sec.tone} 35%, transparent)` }}>{sec.label}</span>
+                        <span className="chip">~{n._dist}</span>
+                      </div>
+                    </div>
+                  </div>
+                  <div style={{ textAlign: 'right', flexShrink: 0 }}>
+                    <div style={{ fontWeight: 900, color: q.color, fontSize: 18, fontFamily: 'var(--mono)' }}>{n.rssi} dBm</div>
+                    <div style={{ fontSize: 11, color: 'var(--muted)', marginTop: 2 }}>{q.label} • {n._score}%</div>
+                  </div>
+                </div>
+              </button>
             );
           })}
         </div>
-      )}
+
+        {selectedNet && (
+          <div className="card-soft" style={{ padding: 12, display:'grid', gap: 10 }}>
+            <div style={{ display:'flex', justifyContent:'space-between', gap: 10, alignItems:'center', flexWrap:'wrap' }}>
+              <div style={{ fontSize: 13, fontWeight: 800, color:'var(--text)' }}>Detail AP Terpilih</div>
+              <div style={{ display:'flex', gap: 8, flexWrap:'wrap' }}>
+                <button className="btn-ghost" style={{ padding:'7px 10px', display:'inline-flex', gap:6, alignItems:'center' }} onClick={copySelected}><Copy size={14}/> Copy</button>
+                <button className="btn-ghost" style={{ padding:'7px 10px', display:'inline-flex', gap:6, alignItems:'center' }} onClick={() => shareText(`${selectedNet.ssid} (${selectedNet.bssid}) ${selectedNet.rssi} dBm CH${selectedNet._ch}`)}><Share2 size={14}/> Share</button>
+              </div>
+            </div>
+            <div style={{ display:'grid', gridTemplateColumns:'repeat(auto-fit, minmax(160px, 1fr))', gap: 10 }}>
+              <Metric label="SSID" value={selectedNet.ssid || '(Hidden)'} sub={selectedNet._vendor || 'Vendor tidak diketahui'} />
+              <Metric label="BSSID" value={selectedNet.bssid || '-'} sub="MAC Access Point" />
+              <Metric label="Sinyal" value={`${selectedNet.rssi} dBm`} sub={`${selectedNet._score}% • ${dbmLevel(selectedNet.rssi).label}`} tone={dbmLevel(selectedNet.rssi).color} />
+              <Metric label="Channel / Band" value={`CH ${selectedNet._ch || '-'}`} sub={`${bandLabel(selectedNet.frequency)} • ${selectedNet.frequency} MHz`} />
+              <Metric label="Keamanan" value={selectedNet._sec.label} sub={selectedNet._sec.note} tone={selectedNet._sec.tone} />
+              <Metric label="Jarak (Estimasi)" value={selectedNet._dist} sub={`Bandwidth: ${selectedNet.bandwidth || channelWidth(selectedNet.frequency)}`} />
+            </div>
+          </div>
+        )}
+
+        <div style={{ fontSize: 11, color: 'var(--muted)', lineHeight: 1.7 }}>
+          Fitur: scan AP, filter band/keamanan/RSSI, sort, grafik channel, rating channel, time graph riwayat RSSI, detail AP, estimasi jarak, export CSV/JSON, copy/share. Pada Android, hasil SSID/BSSID lengkap bergantung pada izin Lokasi dan Wi‑Fi/GPS aktif.
+        </div>
+      </div>
     </SectionCard>
   );
 }
