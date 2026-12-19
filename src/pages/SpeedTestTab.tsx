@@ -1,5 +1,6 @@
-import { Gauge, History, Info, Trash2 } from 'lucide-react';
-import { SectionCard, PageHeader, Chip } from '../components/ui';
+import { useEffect, useState } from 'react';
+import { Gauge, Globe, History, Info, Trash2 } from 'lucide-react';
+import { SectionCard, PageHeader, Chip, Row } from '../components/ui';
 import SpeedResultCards from '../components/SpeedResultCards';
 import SpeedControlCard from '../components/SpeedControlCard';
 import SpeedHistoryList from '../components/SpeedHistoryList';
@@ -20,6 +21,18 @@ const phaseLabel: Record<string, string> = {
 
 export default function SpeedTestTab() {
   const { serverId, setServerId, server, state, running, start, stop, history, clearHistory, servers } = useSpeedTest();
+  const [netInfo, setNetInfo] = useState<Record<string,string>>({});
+  useEffect(() => {
+    (async () => {
+      try {
+        const r = await fetch('https://1.1.1.1/cdn-cgi/trace');
+        const t = await r.text();
+        const obj: Record<string,string> = {};
+        t.split('\n').forEach(line => { const i=line.indexOf('='); if(i>0) obj[line.slice(0,i)] = line.slice(i+1); });
+        setNetInfo(obj);
+      } catch {}
+    })();
+  }, []);
 
   return (
     <div className="fade-in" style={{ display: 'grid', gap: 16 }}>
@@ -42,6 +55,17 @@ export default function SpeedTestTab() {
       />
 
       <SpeedResultCards state={{ ...state, serverName: state.serverName || server.name }} />
+
+      {(netInfo.ip || netInfo.loc || netInfo.colo) && (
+        <SectionCard title="Info Jaringan" icon={<Globe size={16} color="var(--accent)" />}>
+          <div style={{ display:'grid', gap: 8 }}>
+            <Row label="IP Publik" value={netInfo.ip || '-'} />
+            <Row label="Lokasi (Edge)" value={[netInfo.loc, netInfo.colo].filter(Boolean).join(' / ') || '-'} />
+            <Row label="Provider/ASN" value={netInfo.asn ? `AS${netInfo.asn}` : '-'} />
+            <Row label="Protokol" value={netInfo.http || netInfo.visit_scheme || '-'} />
+          </div>
+        </SectionCard>
+      )}
 
       <ActivitySuitabilityCard dlMbps={state.downloadMbps} ulMbps={state.uploadMbps} pingMs={state.pingMs} />
       <SpeedAnalyticsCard history={history} />
