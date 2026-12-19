@@ -104,7 +104,7 @@ export default function ToolsTab() {
             )}
           </SectionCard>
 
-          <SectionCard title="DNS Lookup (DoH Cloudflare)" icon={<Search size={16} color="var(--accent)" />}>
+          <SectionCard title="DNS Lookup (DoH Cloudflare)" icon={<Search size={16} color="var(--accent)" />} right={dnsResults.length > 0 ? <button className="btn-ghost" style={{ padding:'7px 10px', fontSize:12 }} onClick={async () => { try { await navigator.clipboard.writeText(JSON.stringify(dnsResults, null, 2)); showToast('Hasil DNS disalin.', 'success'); } catch { showToast('Gagal menyalin hasil DNS.', 'error'); } }}>Copy</button> : undefined}>
             <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
               <input className="input" value={domain} onChange={(e) => setDomain(e.target.value)} placeholder="domain.com" style={{ flex: '1 1 200px' }} />
               <CustomSelect
