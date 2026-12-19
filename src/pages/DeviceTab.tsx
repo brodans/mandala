@@ -26,7 +26,10 @@ export default function DeviceTab() {
         icon={<Cpu size={20} />}
         title="Hardware &amp; Device Info"
         subtitle="Informasi perangkat, sistem, baterai, thermal, sensor, dan jaringan secara detail."
-        right={<button className="btn-ghost" onClick={load} style={{ padding: '8px 10px', display:'inline-flex', alignItems:'center', gap: 6 }}><RefreshCw size={14} /> Refresh</button>}
+        right={<div style={{ display:'flex', gap: 8, flexWrap:'wrap' }}>
+          <button className="btn-ghost" onClick={() => { if (!snap) return; const blob = new Blob([JSON.stringify(snap, null, 2)], { type: 'application/json' }); const url = URL.createObjectURL(blob); const a=document.createElement('a'); a.href=url; a.download='mandala-device-snapshot.json'; a.click(); URL.revokeObjectURL(url); }} style={{ padding: '8px 10px', display:'inline-flex', alignItems:'center', gap: 6 }}>Export</button>
+          <button className="btn-ghost" onClick={load} style={{ padding: '8px 10px', display:'inline-flex', alignItems:'center', gap: 6 }}><RefreshCw size={14} /> Refresh</button>
+        </div>}
       />
       <div className="card" style={{ padding: 14 }}>
         <div style={{ display: 'flex', gap: 7, overflowX: 'auto', paddingBottom: 2 }}>
