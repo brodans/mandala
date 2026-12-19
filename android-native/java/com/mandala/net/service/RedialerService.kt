@@ -46,14 +46,6 @@ class RedialerService : Service() {
     private var countdown = 0
     private var redialJob: Job? = null
     private var ringTimerJob: Job? = null
-
-    // Overlay fields
-    private var overlayView: android.view.View? = null
-    private var windowManager: android.view.WindowManager? = null
-    private var overlayStatusText: android.widget.TextView? = null
-    private var overlaySubText: android.widget.TextView? = null
-    private var overlayCardBackground: android.graphics.drawable.GradientDrawable? = null
-    private var overlayPauseButton: android.widget.Button? = null
     private var isPaused = false
 
     companion object {
@@ -64,33 +56,21 @@ class RedialerService : Service() {
     override fun onCreate() {
         super.onCreate()
         val powerManager = getSystemService(Context.POWER_SERVICE) as PowerManager
-        wakeLock = powerManager.newWakeLock(
-            PowerManager.PARTIAL_WAKE_LOCK,
-            "MandalaNet::RedialerWakeLock"
-        )
-        callStateMonitor = CallStateMonitor(this) { state ->
-            onCallStateChanged(state)
-        }
+        wakeLock = powerManager.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "MandalaNet::RedialerWakeLock")
+        callStateMonitor = CallStateMonitor(this) { state -> onCallStateChanged(state) }
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         val action = intent?.action ?: "ACTION_START_REDIAL"
-
         if (action == "ACTION_STOP_REDIAL" || action == "STOP_SERVICE") {
             stopRedialProcess()
             return START_NOT_STICKY
         }
-
         if (action == "ACTION_TOGGLE_PAUSE") {
-            if (isPaused) {
-                resumeRedialing()
-            } else {
-                pauseRedialing()
-            }
+            if (isPaused) resumeRedialing() else pauseRedialing()
             return START_STICKY
         }
 
-        // Extract settings
         targetNumber = intent?.getStringExtra("EXTRA_TARGET_NUMBER") ?: ""
         delaySeconds = intent?.getIntExtra("EXTRA_DELAY_SECONDS", 5) ?: 5
         ringDurationSeconds = intent?.getIntExtra("EXTRA_RING_DURATION", 15) ?: 15
@@ -102,24 +82,15 @@ class RedialerService : Service() {
         }
 
         if (wakeLock?.isHeld == false) {
-            wakeLock?.acquire(10 * 60 * 1000L /*10 minutes*/)
+            try { wakeLock?.acquire(10 * 60 * 1000L) } catch (_: Exception) {}
         }
 
-        // Reset counters & state
         callCount = 0
         countdown = 0
-        
+        isPaused = false
         showInitialNotification()
-        
-        // Show floating window overlay on top of other apps
-        showOverlay()
-
-        // Start call monitoring
         callStateMonitor?.startMonitoring()
-
-        // Trigger the very first call
         triggerCall()
-
         return START_STICKY
     }
 
@@ -149,23 +120,17 @@ class RedialerService : Service() {
 
         try {
             val uri = Uri.parse("tel:$sanitized")
+            var placed = false
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
                 try {
                     val telecom = getSystemService(Context.TELECOM_SERVICE) as? TelecomManager
                     if (telecom != null) {
-                        val extras = android.os.Bundle()
-                        telecom.placeCall(uri, extras)
-                    } else {
-                        throw IllegalStateException("TelecomManager unavailable")
+                        telecom.placeCall(uri, android.os.Bundle())
+                        placed = true
                     }
-                } catch (_: Throwable) {
-                    val callIntent = Intent(Intent.ACTION_CALL).apply {
-                        data = uri
-                        flags = Intent.FLAG_ACTIVITY_NEW_TASK
-                    }
-                    startActivity(callIntent)
-                }
-            } else {
+                } catch (_: Throwable) { placed = false }
+            }
+            if (!placed) {
                 val callIntent = Intent(Intent.ACTION_CALL).apply {
                     data = uri
                     flags = Intent.FLAG_ACTIVITY_NEW_TASK
@@ -173,7 +138,6 @@ class RedialerService : Service() {
                 startActivity(callIntent)
             }
         } catch (t: Throwable) {
-            t.printStackTrace()
             try {
                 val dialIntent = Intent(Intent.ACTION_DIAL).apply {
                     data = Uri.parse("tel:$sanitized")
@@ -181,38 +145,29 @@ class RedialerService : Service() {
                 }
                 startActivity(dialIntent)
             } catch (_: Throwable) {}
-            updateNotification("Gagal memulai panggilan: ${t.message ?: \"unknown\"}")
+            updateNotification("Gagal memulai panggilan: ${t.message ?: "unknown"}")
             stopRedialProcess()
         }
     }
 
     private fun onCallStateChanged(state: Int) {
         val current = _serviceState.value.state
-        if (current == RedialerState.IDLE || current == RedialerState.STOPPED || current == RedialerState.CALL_SUCCESS) {
-            return
-        }
+        if (current == RedialerState.IDLE || current == RedialerState.STOPPED || current == RedialerState.CALL_SUCCESS) return
 
         when (state) {
             TelephonyManager.CALL_STATE_OFFHOOK -> {
-                // Call is outgoing or active. Start the ring duration timer only if not already active.
                 if (ringTimerJob == null || ringTimerJob?.isActive == false) {
                     if (!isPaused) {
                         ringTimerJob = serviceScope.launch {
                             delay(ringDurationSeconds * 1000L)
-                            // If call lasts more than threshold, consider it either voicemail, answered, or done
                             endCall()
                         }
                     }
                 }
             }
             TelephonyManager.CALL_STATE_IDLE -> {
-                // Call ended
                 ringTimerJob?.cancel()
-                if (isPaused) {
-                    updateState(RedialerState.PAUSED)
-                } else {
-                    scheduleRedial()
-                }
+                if (isPaused) updateState(RedialerState.PAUSED) else scheduleRedial()
             }
         }
     }
@@ -222,7 +177,7 @@ class RedialerService : Service() {
         redialJob?.cancel()
         ringTimerJob?.cancel()
         updateState(RedialerState.PAUSED)
-        updateNotification("Auto Redialer ditangguhkan sementara")
+        updateNotification("Auto Redialer dijeda sementara")
     }
 
     private fun resumeRedialing() {
@@ -240,18 +195,17 @@ class RedialerService : Service() {
             stopRedialProcess()
             return
         }
-
         updateState(RedialerState.WAITING_TO_REDIAL)
         redialJob?.cancel()
         redialJob = serviceScope.launch {
             for (i in delaySeconds downTo 1) {
                 if (isPaused) {
                     updateState(RedialerState.PAUSED)
-                    break
+                    return@launch
                 }
                 countdown = i
                 updateState(RedialerState.WAITING_TO_REDIAL)
-                updateNotification("Menunggu Redial dalam $i detik...")
+                updateNotification("Menunggu redial dalam $i detik...")
                 delay(1000)
             }
             if (!isPaused) {
@@ -272,17 +226,9 @@ class RedialerService : Service() {
                     callEnded = true
                 }
             }
-        } catch (t: Throwable) {
-            t.printStackTrace()
-        }
-
-        // Root fallback to forcefully hang up the call on rooted devices / custom ROMs
+        } catch (_: Throwable) {}
         if (!callEnded) {
-            try {
-                Runtime.getRuntime().exec(arrayOf("su", "-c", "input keyevent 6"))
-            } catch (e: Exception) {
-                // Ignore if not rooted or execution fails
-            }
+            try { Runtime.getRuntime().exec(arrayOf("su", "-c", "input keyevent 6")) } catch (_: Exception) {}
         }
     }
 
@@ -290,12 +236,9 @@ class RedialerService : Service() {
         redialJob?.cancel()
         ringTimerJob?.cancel()
         callStateMonitor?.stopMonitoring()
-        wakeLock?.let {
-            if (it.isHeld) it.release()
-        }
-        removeOverlay()
+        try { if (wakeLock?.isHeld == true) wakeLock?.release() } catch (_: Exception) {}
         updateState(RedialerState.STOPPED)
-        stopForeground(true)
+        try { stopForeground(STOP_FOREGROUND_REMOVE) } catch (_: Exception) {}
         stopSelf()
     }
 
@@ -306,304 +249,6 @@ class RedialerService : Service() {
             countdown = countdown,
             targetNumber = targetNumber
         )
-        // Update overlay UI on main thread
-        serviceScope.launch(Dispatchers.Main) {
-            updateOverlayUI(state)
-        }
-    }
-
-    private fun isDarkMode(): Boolean {
-        val nightModeFlags = resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK
-        return nightModeFlags == android.content.res.Configuration.UI_MODE_NIGHT_YES
-    }
-
-    private fun dpToPx(dp: Float): Float {
-        return dp * resources.displayMetrics.density
-    }
-
-    private fun showOverlay() {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && !android.provider.Settings.canDrawOverlays(this)) {
-            return
-        }
-        if (overlayView != null) return
-
-        windowManager = getSystemService(Context.WINDOW_SERVICE) as android.view.WindowManager
-
-        val layoutFlag = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            android.view.WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
-        } else {
-            @Suppress("DEPRECATION")
-            android.view.WindowManager.LayoutParams.TYPE_PHONE
-        }
-
-        val params = android.view.WindowManager.LayoutParams(
-            android.view.WindowManager.LayoutParams.WRAP_CONTENT,
-            android.view.WindowManager.LayoutParams.WRAP_CONTENT,
-            layoutFlag,
-            android.view.WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or android.view.WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
-            android.graphics.PixelFormat.TRANSLUCENT
-        ).apply {
-            gravity = android.view.Gravity.TOP or android.view.Gravity.START
-            x = 80
-            y = 250
-        }
-
-        // Root container (Card/Layout)
-        val container = android.widget.LinearLayout(this).apply {
-            orientation = android.widget.LinearLayout.VERTICAL
-            val paddingVal = dpToPx(12f).toInt()
-            setPadding(paddingVal, paddingVal, paddingVal, paddingVal)
-            gravity = android.view.Gravity.CENTER_HORIZONTAL
-            minimumWidth = dpToPx(210f).toInt()
-        }
-
-        val isDark = isDarkMode()
-
-        val bgDrawable = android.graphics.drawable.GradientDrawable().apply {
-            setColor(if (isDark) 0xF20F172A.toInt() else 0xF9F8FAFC.toInt())
-            cornerRadius = dpToPx(16f)
-            val strokeColor = if (isDark) 0xFF334155.toInt() else 0xFFCBD5E1.toInt()
-            setStroke(dpToPx(1.5f).toInt(), strokeColor)
-        }
-        container.background = bgDrawable
-        overlayCardBackground = bgDrawable
-
-        // Add a small drag handle line at the top
-        val dragHandle = android.view.View(this).apply {
-            layoutParams = android.widget.LinearLayout.LayoutParams(dpToPx(36f).toInt(), dpToPx(4f).toInt()).apply {
-                bottomMargin = dpToPx(10f).toInt()
-            }
-            val handleBg = android.graphics.drawable.GradientDrawable().apply {
-                setColor(if (isDark) 0xFF475569.toInt() else 0xFF94A3B8.toInt()) // slate-600 or slate-400
-                cornerRadius = dpToPx(2f)
-            }
-            background = handleBg
-        }
-        container.addView(dragHandle)
-
-        // Title/Header
-        val titleText = android.widget.TextView(this).apply {
-            text = "AUTO REDIAL"
-            textSize = 9.5f
-            typeface = android.graphics.Typeface.DEFAULT_BOLD
-            setTextColor(if (isDark) 0xFF94A3B8.toInt() else 0xFF475569.toInt())
-            gravity = android.view.Gravity.CENTER
-            setPadding(0, 0, 0, dpToPx(4f).toInt())
-        }
-        container.addView(titleText)
-
-        // Status Text (e.g. MENGHUBUNGI...)
-        val statusText = android.widget.TextView(this).apply {
-            text = "MEMULAI..."
-            textSize = 13.5f
-            typeface = android.graphics.Typeface.create("sans-serif-black", android.graphics.Typeface.BOLD)
-            setTextColor(if (isDark) 0xFF00E5FF.toInt() else 0xFF0891B2.toInt())
-            gravity = android.view.Gravity.CENTER
-            setPadding(0, 0, 0, dpToPx(4f).toInt())
-        }
-        container.addView(statusText)
-        overlayStatusText = statusText
-
-        // Sub Text (Single line to prevent wrapping or collision)
-        val subText = android.widget.TextView(this).apply {
-            text = "Percobaan #$callCount \u2022 $targetNumber"
-            textSize = 10.5f
-            typeface = android.graphics.Typeface.DEFAULT
-            setTextColor(if (isDark) 0xFFCBD5E1.toInt() else 0xFF1E293B.toInt())
-            gravity = android.view.Gravity.CENTER
-            setPadding(0, 0, 0, dpToPx(10f).toInt())
-            maxLines = 1
-            ellipsize = android.text.TextUtils.TruncateAt.END
-        }
-        container.addView(subText)
-        overlaySubText = subText
-
-        // Buttons Container (Horizontal Layout)
-        val buttonContainer = android.widget.LinearLayout(this).apply {
-            orientation = android.widget.LinearLayout.HORIZONTAL
-            gravity = android.view.Gravity.CENTER
-            layoutParams = android.widget.LinearLayout.LayoutParams(
-                android.widget.LinearLayout.LayoutParams.MATCH_PARENT,
-                android.widget.LinearLayout.LayoutParams.WRAP_CONTENT
-            )
-        }
-
-        // Pause/Mulai Button
-        val pauseBtn = android.widget.Button(this).apply {
-            text = if (isPaused) "MULAI" else "JEDA"
-            textSize = 11f
-            typeface = android.graphics.Typeface.DEFAULT_BOLD
-            setTextColor(0xFFFFFFFF.toInt())
-            setPadding(0, 0, 0, 0)
-            
-            val btnBg = android.graphics.drawable.GradientDrawable().apply {
-                setColor(if (isPaused) 0xFF22C55E.toInt() else 0xFFF97316.toInt()) // green / orange
-                cornerRadius = dpToPx(10f)
-            }
-            background = btnBg
-            
-            layoutParams = android.widget.LinearLayout.LayoutParams(
-                0,
-                dpToPx(34f).toInt(),
-                1f
-            ).apply {
-                rightMargin = dpToPx(4f).toInt()
-            }
-            
-            setOnClickListener {
-                val toggleIntent = Intent(this@RedialerService, RedialerService::class.java).apply {
-                    action = "ACTION_TOGGLE_PAUSE"
-                }
-                startService(toggleIntent)
-            }
-        }
-        buttonContainer.addView(pauseBtn)
-        overlayPauseButton = pauseBtn
-
-        // Stop Button
-        val stopBtn = android.widget.Button(this).apply {
-            text = "STOP"
-            textSize = 11f
-            typeface = android.graphics.Typeface.DEFAULT_BOLD
-            setTextColor(0xFFFFFFFF.toInt())
-            setPadding(0, 0, 0, 0)
-            
-            val btnBg = android.graphics.drawable.GradientDrawable().apply {
-                setColor(0xFFEF4444.toInt()) // Soft red
-                cornerRadius = dpToPx(10f)
-            }
-            background = btnBg
-            
-            layoutParams = android.widget.LinearLayout.LayoutParams(
-                0,
-                dpToPx(34f).toInt(),
-                1f
-            ).apply {
-                leftMargin = dpToPx(4f).toInt()
-            }
-            
-            setOnClickListener {
-                stopRedialProcess()
-            }
-        }
-        buttonContainer.addView(stopBtn)
-
-        container.addView(buttonContainer)
-
-        // Add touch/drag support
-        var initialX = 0
-        var initialY = 0
-        var initialTouchX = 0f
-        var initialTouchY = 0f
-
-        container.setOnTouchListener { _, event ->
-            when (event.action) {
-                android.view.MotionEvent.ACTION_DOWN -> {
-                    initialX = params.x
-                    initialY = params.y
-                    initialTouchX = event.rawX
-                    initialTouchY = event.rawY
-                    true
-                }
-                android.view.MotionEvent.ACTION_MOVE -> {
-                    params.x = initialX + (event.rawX - initialTouchX).toInt()
-                    params.y = initialY + (event.rawY - initialTouchY).toInt()
-                    try {
-                        windowManager?.updateViewLayout(container, params)
-                    } catch (e: Exception) {
-                        e.printStackTrace()
-                    }
-                    true
-                }
-                else -> false
-            }
-        }
-
-        overlayView = container
-        try {
-            windowManager?.addView(container, params)
-        } catch (e: Exception) {
-            e.printStackTrace()
-        }
-    }
-
-    private fun removeOverlay() {
-        val overlay = overlayView
-        if (overlay != null) {
-            try {
-                windowManager?.removeView(overlay)
-            } catch (e: Exception) {
-                e.printStackTrace()
-            }
-            overlayView = null
-            overlayStatusText = null
-            overlaySubText = null
-            overlayCardBackground = null
-            overlayPauseButton = null
-        }
-    }
-
-    private fun updateOverlayUI(state: RedialerState) {
-        val statusText = overlayStatusText ?: return
-        val subText = overlaySubText ?: return
-        val bg = overlayCardBackground ?: return
-        val pauseBtn = overlayPauseButton
-
-        if (pauseBtn != null) {
-            if (isPaused || state == RedialerState.PAUSED) {
-                pauseBtn.text = "MULAI"
-                val btnBg = android.graphics.drawable.GradientDrawable().apply {
-                    setColor(0xFF22C55E.toInt()) // green
-                    cornerRadius = dpToPx(10f)
-                }
-                pauseBtn.background = btnBg
-            } else {
-                pauseBtn.text = "JEDA"
-                val btnBg = android.graphics.drawable.GradientDrawable().apply {
-                    setColor(0xFFF97316.toInt()) // orange
-                    cornerRadius = dpToPx(10f)
-                }
-                pauseBtn.background = btnBg
-            }
-        }
-
-        val isDark = isDarkMode()
-
-        when (state) {
-            RedialerState.CALLING -> {
-                statusText.text = "MENGHUBUNGI..."
-                val color = if (isDark) 0xFF00E5FF.toInt() else 0xFF0891B2.toInt()
-                statusText.setTextColor(color)
-                bg.setStroke(dpToPx(1.5f).toInt(), color)
-                subText.text = "Percobaan #$callCount \u2022 $targetNumber"
-            }
-            RedialerState.WAITING_TO_REDIAL -> {
-                statusText.text = "REDIAL: ${countdown}s"
-                val color = if (isDark) 0xFFF97316.toInt() else 0xFFEA580C.toInt()
-                statusText.setTextColor(color)
-                bg.setStroke(dpToPx(1.5f).toInt(), color)
-                subText.text = "Bersiap mengulang \u2022 $targetNumber"
-            }
-            RedialerState.CALL_SUCCESS -> {
-                statusText.text = "TERHUBUNG!"
-                val color = if (isDark) 0xFF22C55E.toInt() else 0xFF16A34A.toInt()
-                statusText.setTextColor(color)
-                bg.setStroke(dpToPx(1.5f).toInt(), color)
-                subText.text = "Panggilan sukses \u2022 $targetNumber"
-            }
-            RedialerState.PAUSED -> {
-                statusText.text = "DITANGGUHKAN"
-                statusText.setTextColor(if (isDark) 0xFFE2E8F0.toInt() else 0xFF475569.toInt())
-                bg.setStroke(dpToPx(1.5f).toInt(), 0xFF64748B.toInt())
-                subText.text = "Panggilan dijeda \u2022 $targetNumber"
-            }
-            else -> {
-                statusText.text = "DIHENTIKAN"
-                statusText.setTextColor(if (isDark) 0xFF94A3B8.toInt() else 0xFF64748B.toInt())
-                bg.setStroke(dpToPx(1.5f).toInt(), if (isDark) 0xFF334155.toInt() else 0xFFCBD5E1.toInt())
-                subText.text = "Redialer dinonaktifkan"
-            }
-        }
     }
 
     private fun showInitialNotification() {
@@ -614,17 +259,17 @@ class RedialerService : Service() {
             .setSmallIcon(R.drawable.ic_notif_mandala)
             .setOngoing(true)
             .build()
-        
         try {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
                 startForeground(2, notification, android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
             } else {
                 startForeground(2, notification)
             }
-        } catch (e: Exception) {
-            e.printStackTrace()
-            val notificationManager = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-            notificationManager.notify(2, notification)
+        } catch (_: Exception) {
+            try {
+                val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+                nm.notify(2, notification)
+            } catch (_: Exception) {}
         }
     }
 
@@ -635,23 +280,17 @@ class RedialerService : Service() {
             .setSmallIcon(R.drawable.ic_notif_mandala)
             .setOngoing(true)
             .build()
-        
-        val notificationManager = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         try {
-            notificationManager.notify(2, notification)
-        } catch (e: Exception) {
-            e.printStackTrace()
-        }
+            val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+            nm.notify(2, notification)
+        } catch (_: Exception) {}
     }
 
     override fun onDestroy() {
         super.onDestroy()
         serviceScope.cancel()
         callStateMonitor?.stopMonitoring()
-        wakeLock?.let {
-            if (it.isHeld) it.release()
-        }
-        removeOverlay()
+        try { if (wakeLock?.isHeld == true) wakeLock?.release() } catch (_: Exception) {}
         _serviceState.value = RedialerServiceState(state = RedialerState.IDLE)
     }
 

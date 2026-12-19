@@ -16,6 +16,7 @@ import android.os.SystemClock
 import android.util.Log
 import androidx.core.app.NotificationCompat
 import com.mandala.net.MainActivity
+import com.mandala.net.R
 import org.json.JSONArray
 import java.util.concurrent.Executors
 import java.util.concurrent.ScheduledExecutorService
