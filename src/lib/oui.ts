@@ -17,7 +17,18 @@ const OUI: Record<string, string> = {
   "2C5491":"Huawei","3C4711":"Huawei","486276":"Huawei","5C7D5E":"Huawei","7C1AFC":"Huawei","8C34FD":"Huawei","AC853D":"Huawei",
   "C8D15E":"Huawei","D46AA8":"Huawei","E86819":"Huawei","F45595":"Huawei","04BD70":"Huawei","2469A5":"Huawei",
   "04F021":"Commscope/Ruckus","24C9A1":"Ruckus","2CB05D":"MikroTik","4CF95D":"MikroTik","6C3B6B":"MikroTik","74D435":"MikroTik","D4CA6D":"MikroTik","E48D8C":"MikroTik",
-  "00E04C":"Realtek","525400":"QEMU/KVM","001C42":"Parallels","005056":"VMware","000569":"VMware","080027":"VirtualBox"
+  "00E04C":"Realtek","525400":"QEMU/KVM","001C42":"Parallels","005056":"VMware","000569":"VMware","080027":"VirtualBox",
+  "0001E3":"Siemens","0002B3":"Intel","000347":"Intel","000423":"Intel","000C8E":"Lenovo","0016D3":"Wistron","0019D2":"Intel","001B21":"Intel","001CBF":"Intel",
+  "001DE0":"Intel","001E64":"Intel","001E65":"Intel","001F3B":"Intel","00215C":"Intel","0024D7":"Intel","002314":"Intel","0026C7":"Intel","002710":"Intel",
+  "3C970E":"Intel","4C8093":"Intel","5C514F":"Intel","606720":"Intel","6C8814":"Intel","7C7A91":"Intel","8086F2":"Intel","8C705A":"Intel","94659C":"Intel",
+  "A402B9":"Intel","B4B676":"Intel","D0ABD5":"Intel","E09467":"Intel","F81654":"Intel","FCF8AE":"Intel",
+  "001018":"Broadcom","001BE9":"Broadcom","00206B":"Broadcom","18C086":"Broadcom","20C9D0":"Broadcom","2C9EFC":"Broadcom","3C6F45":"Broadcom","B4D3E1":"Broadcom",
+  "0016F0":"Dell","001A33":"Dell","001C23":"Dell","001D09":"Dell","00219B":"Dell","002564":"Dell","00B0D0":"Dell","00A0C9":"Intel",
+  "001247":"Samsung","0015B9":"Samsung","0018AF":"Samsung","001D25":"Samsung","00265D":"Samsung","30D6C9":"Samsung","34C3AC":"Samsung",
+  "404B1D":"Samsung","4C66A6":"Samsung","50F0D3":"Samsung","5C497D":"Samsung","60A1D8":"Samsung","64B310":"Samsung","6C2F8A":"Samsung","7825AD":"Samsung",
+  "00904C":"Epigram","0016B6":"Cisco-Linksys","0024A5":"Buffalo","1062EB":"D-Link","1C7EE5":"D-Link","28107B":"D-Link","ACF1DF":"D-Link",
+  "000E8F":"Sercomm","001478":"MikroTik","68D79A":"Ubiquiti","802AA8":"Ubiquiti","B4FBE4":"Ubiquiti","F09FC2":"Ubiquiti",
+  "001A11":"Google","54609A":"Google","94EB2C":"Google","F88FCA":"Google"
 };
 
 export function lookupVendor(bssid: string): string {
