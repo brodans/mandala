@@ -685,8 +685,10 @@ object HardwareUtils {
         val hardware: String = Build.HARDWARE,
         var totalRam: String = "",
         var availableRam: String = "",
+        var usedRam: String = "",
         var totalStorage: String = "",
         var availableStorage: String = "",
+        var usedStorage: String = "",
         var resolution: String = "",
         var density: String = ""
     )
