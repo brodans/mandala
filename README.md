@@ -36,7 +36,7 @@ Aplikasi ini juga dapat dijalankan sebagai web (Vite) untuk pengembangan UI, den
 
 ## Ringkasan
 
-Mandala Net memadukan pemantauan sinyal, analisis Wi-Fi, utilitas jaringan, speed test, firewall lokal, VPN profile manager, mock location, kamera watermark, toolbox ProxyPin-style, dan Mandala Pair (transfer lokal) dalam satu aplikasi.
+Mandala Net memadukan pemantauan sinyal, analisis Wi-Fi, utilitas jaringan, speed test, firewall lokal, VPN profile manager, mock location, kamera watermark, dalam satu aplikasi.
 
 Prinsip implementasi:
 - **Fungsional nyata:** aksi UI memiliki efek nyata atau fallback yang jelas.
@@ -95,48 +95,19 @@ Prinsip implementasi:
 - Baterai, thermal zone, sensor, runtime jaringan, keamanan sistem.
 - Ekspor laporan perangkat (Markdown).
 
-### 9. Tools (`Tools`)
-- Diagnostik: ping multi-target, DNS benchmark, DoH lookup, HTTP check, IP publik.
-- Subnet/IP: subnet/CIDR, agregasi CIDR, IPv6 tools.
-- RF/Bandwidth: kalkulator RF & bandwidth.
-- Referensi: port, HTTP status, istilah jaringan, ASN.
-- Audit & izin: permission center/security checklist.
-
-### 10. Mandala Pair (`Mandala Pair`)
-- Transfer lokal mandiri antar perangkat di jaringan yang sama via QR/link.
-- Cek status server (auto-refresh), pilih alamat jaringan, buka/salin link, start/stop server native Rust.
-- **Server native bawaan (Rust/Tauri):** web UI lokal + relay WebSocket + API lokal.
-- **Fitur transfer end-to-end lokal:**
-  - Pairing token (auth untuk upload/download/inbox/WS)
-  - Inbox/riwayat transfer (list/download/delete/clear)
-  - Storage file penerima di sisi server lokal
-  - Download endpoint
-  - Checksum SHA-256
-  - Upload resumable (chunk + offset + retry)
-  - Progress upload
-  - E2EE payload file (AES-GCM WebCrypto, kunci diturunkan dari token pair) pada web UI bawaan
-- Untuk mode P2P/WebRTC penuh gaya PairDrop, dapat diarahkan ke server PairDrop kompatibel.
-
-### 11. Lokasi (`Lokasi`)
+### 9. Lokasi (`Lokasi`)
+### 9. Lokasi (`Lokasi`)
 - Mock GPS native Android (tab khusus, terpisah dari Sinyal).
 - Peta MapLibre: set titik, rute/waypoint, simulasi gerak.
 - Preset kecepatan, loop, jeda waypoint, rute tersimpan.
 - Foreground service, update lokasi real-time, pintasan Opsi Pengembang/mock location app.
 
-### 12. Kamera (`Kamera`)
+### 10. Kamera (`Kamera`)
 - Foto dengan watermark kustom: judul/logo/subjudul/alamat/koordinat/tanggal-waktu/warna/ukuran/posisi.
 - Preset watermark, logo kustom, ambil koordinat GPS.
 - Simpan/share hasil foto.
 
-### 13. ProxyPin (`ProxyPin`)
-- Proxy config lokal (host/port/type/bypass).
-- HTTP Request Composer: method/URL/headers/body, import cURL, repeat+delay+ringkasan, copy cURL/fetch, save body.
-- History: filter query/domain/status, inspect, replay, favorite, export/import JSON + HAR 1.2.
-- Favorites/saved requests.
-- Rules/Rewrite/Script manager + tester, Environment Variables (`{{nama}}` substitution).
-- Tools: URL parser, encode/decode, hash, AES (WebCrypto), JWT decode, timestamp, JSON formatter/validator, regex tester, diff teks, WebSocket tester, network check.
-
-### 14. Logs (`Logs`)
+### 11. Logs (`Logs`)
 - Log aplikasi/event (termasuk VPN/firewall/radio), filter, refresh, hapus, export.
 
 ### Lintas Aplikasi
@@ -158,7 +129,7 @@ Mandala/
 │  ├─ lib/                       # Bridge, parser, util, storage, analitik
 │  └─ data/                      # Data referensi (band/OUI/port/operator)
 ├─ src-tauri/                    # Backend Rust (Tauri v2)
-│  ├─ src/lib.rs                 # Command native (VPN parse/validate, Wi-Fi analyze, Mandala Pair server)
+│  ├─ src/lib.rs                 # Command native (VPN parse/validate, Wi-Fi analyze)
 │  ├─ tauri.conf.json
 │  └─ capabilities/
 ├─ android-native/               # Kotlin/Java + res Android (thin glue)
@@ -309,8 +280,7 @@ Pipeline utama:
 
 - Mayoritas data disimpan **lokal di perangkat** (localStorage/app storage Android).
 - Tidak ada backend cloud wajib untuk fungsi utama.
-- Fitur jaringan (speed test/DNS/HTTP check/Mandala Pair endpoint remote) memproses data sesuai aksi pengguna.
-- Mandala Pair native server berjalan lokal; token dipakai untuk akses endpoint lokal.
+- Fitur jaringan (speed test/DNS/HTTP check) memproses data sesuai aksi pengguna.
 
 ---
 
@@ -318,8 +288,6 @@ Pipeline utama:
 
 - **Validasi device Android fisik tetap diperlukan** untuk memastikan perilaku real-device/ROM tertentu (auto-call redial, deteksi SSID/tower aktual, koneksi VPN nyata, simpan galeri, widget launcher, notifikasi/status bar ROM).
 - **OpenVPN3 tunnel engine penuh** belum terintegrasi di repo ini; modul VPN saat ini fokus pada manajemen/profil/validasi/kontrol service native yang tersedia.
-- **ProxyPin** di Mandala adalah toolbox/workflow (request/rules/HAR/tools), **bukan** engine MITM/CA capture/rewrite trafik aplikasi lain.
-- **Mandala Pair** menyediakan server lokal mandiri (web UI + WS relay + storage/inbox/download/token/checksum/resumable/E2EE payload). Mode P2P/WebRTC penuh gaya PairDrop tetap membutuhkan server/client PairDrop kompatibel.
 
 ---
 
@@ -329,7 +297,6 @@ Pipeline utama:
 - **Fitur Android tidak aktif di browser:** jalankan sebagai APK Android (Tauri) dan berikan izin terkait.
 - **SSID/tower kosong:** pastikan izin lokasi + layanan lokasi aktif (kebutuhan Android).
 - **Mock location tidak berjalan:** aktifkan Developer Options dan pilih Mandala Net sebagai mock location app.
-- **Mandala Pair tidak terhubung:** pastikan server aktif, perangkat satu jaringan, dan URL/token benar.
 
 ---
 
