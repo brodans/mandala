@@ -1,0 +1,258 @@
+import { useEffect, useMemo, useState } from 'react';
+import { ArrowLeftRight, Binary, Braces, Clock, Code2, Copy, Globe2, Hash, Link2, Play, RefreshCw, Search, Send, Settings2, Trash2 } from 'lucide-react';
+import { PageHeader, SectionCard, InfoNote, Chip } from '../components/ui';
+import CustomSelect from '../components/CustomSelect';
+import { showAlert } from '../lib/uiDialog';
+
+type ToolId = 'proxy' | 'request' | 'encode' | 'hash' | 'timestamp' | 'json' | 'regex' | 'diff';
+const toolTabs: { id: ToolId; label: string }[] = [
+  { id: 'proxy', label: 'Proxy' },
+  { id: 'request', label: 'Request' },
+  { id: 'encode', label: 'Encode/Decode' },
+  { id: 'hash', label: 'Hash' },
+  { id: 'timestamp', label: 'Timestamp' },
+  { id: 'json', label: 'JSON' },
+  { id: 'regex', label: 'Regex' },
+  { id: 'diff', label: 'Diff' },
+];
+
+function useLocal<T>(key: string, initial: T) {
+  const [v, setV] = useState<T>(() => {
+    try { const r = localStorage.getItem(key); return r ? { ...(initial as any), ...JSON.parse(r) } : initial; } catch { return initial; }
+  });
+  useEffect(() => { try { localStorage.setItem(key, JSON.stringify(v)); } catch {} }, [key, v]);
+  return [v, setV] as const;
+}
+
+function copyText(text: string) {
+  navigator.clipboard?.writeText(text).catch(() => {});
+}
+
+function b64Encode(s: string) { try { return btoa(unescape(encodeURIComponent(s))); } catch { return 'Error: input tidak valid untuk Base64'; } }
+function b64Decode(s: string) { try { return decodeURIComponent(escape(atob(s))); } catch { return 'Error: Base64 tidak valid'; } }
+function toHex(s: string) { return Array.from(new TextEncoder().encode(s)).map(b => b.toString(16).padStart(2,'0')).join(' '); }
+function fromHex(s: string) {
+  try {
+    const clean = s.replace(/[^0-9a-fA-F]/g,'');
+    if (clean.length % 2 !== 0) return 'Error: hex tidak valid';
+    const bytes = new Uint8Array(clean.match(/.{1,2}/g)!.map(x => parseInt(x,16)));
+    return new TextDecoder().decode(bytes);
+  } catch { return 'Error: hex tidak valid'; }
+}
+
+async function digest(algo: 'SHA-1'|'SHA-256'|'SHA-384'|'SHA-512', text: string) {
+  const buf = await crypto.subtle.digest(algo, new TextEncoder().encode(text));
+  return Array.from(new Uint8Array(buf)).map(b=>b.toString(16).padStart(2,'0')).join('');
+}
+
+function simpleDiff(a: string, b: string) {
+  const al = a.split('\n'); const bl = b.split('\n');
+  const max = Math.max(al.length, bl.length);
+  const out: {t:'same'|'add'|'del'|'chg'; l:string}[] = [];
+  for (let i=0;i<max;i++) {
+    const x = al[i]; const y = bl[i];
+    if (x === y) out.push({t:'same', l: x ?? ''});
+    else if (x === undefined) out.push({t:'add', l: y ?? ''});
+    else if (y === undefined) out.push({t:'del', l: x ?? ''});
+    else { out.push({t:'del', l:x}); out.push({t:'add', l:y}); }
+  }
+  return out;
+}
+
+export default function ProxyPinTab() {
+  const [tool, setTool] = useState<ToolId>('proxy');
+  const [proxy, setProxy] = useLocal('mandala_proxy_cfg', { enabled:false, host:'127.0.0.1', port:9090, type:'HTTP', bypass:'localhost,127.0.0.1', note:'' });
+  const [req, setReq] = useLocal('mandala_proxy_req', { method:'GET', url:'https://httpbin.org/get', headers:'{\n  "Accept": "application/json"\n}', body:'' });
+  const [resp, setResp] = useState<{status:string; time:number; headers:string; body:string}>({status:'-', time:0, headers:'', body:''});
+  const [loadingReq, setLoadingReq] = useState(false);
+
+  const [encIn, setEncIn] = useState(''); const [encOut, setEncOut] = useState('');
+  const [hashIn, setHashIn] = useState(''); const [hashAlgo, setHashAlgo] = useState<'SHA-1'|'SHA-256'|'SHA-384'|'SHA-512'>('SHA-256'); const [hashOut, setHashOut] = useState('');
+  const [tsIn, setTsIn] = useState(String(Math.floor(Date.now()/1000))); const [tsOut, setTsOut] = useState('');
+  const [jsonIn, setJsonIn] = useState('{"hello":"mandala","ok":true}'); const [jsonOut, setJsonOut] = useState('');
+  const [regexPattern, setRegexPattern] = useState('(\\d+)'); const [regexFlags, setRegexFlags] = useState('g'); const [regexText, setRegexText] = useState('ID 12345 dan 67890'); const [regexOut, setRegexOut] = useState('');
+  const [diffA, setDiffA] = useState('foo\nbar\nbaz'); const [diffB, setDiffB] = useState('foo\nbar2\nbaz\nnew'); 
+
+  const diffRows = useMemo(() => simpleDiff(diffA, diffB), [diffA, diffB]);
+
+  const sendRequest = async () => {
+    setLoadingReq(true);
+    const t0 = performance.now();
+    try {
+      let headers: Record<string,string> = {};
+      try { headers = req.headers.trim() ? JSON.parse(req.headers) : {}; } catch { throw new Error('Headers harus JSON object yang valid'); }
+      const init: RequestInit = { method: req.method, headers };
+      if (!['GET','HEAD'].includes(req.method)) init.body = req.body;
+      const r = await fetch(req.url, init);
+      const text = await r.text();
+      const h: string[] = [];
+      r.headers.forEach((v,k)=>h.push(`${k}: ${v}`));
+      setResp({ status: `${r.status} ${r.statusText}`, time: Math.round(performance.now()-t0), headers: h.join('\n') || '(tidak tersedia / dibatasi CORS)', body: text.slice(0, 200000) });
+    } catch (e:any) {
+      setResp({ status: 'ERROR', time: Math.round(performance.now()-t0), headers: '', body: String(e?.message || e) });
+    } finally { setLoadingReq(false); }
+  };
+
+  const doHash = async () => { try { setHashOut(await digest(hashAlgo, hashIn)); } catch (e:any) { setHashOut('Error: ' + (e?.message||e)); } };
+  const doTs = () => {
+    const raw = tsIn.trim();
+    if (!raw) return setTsOut('');
+    const n = Number(raw);
+    if (!Number.isFinite(n)) return setTsOut('Input tidak valid');
+    const ms = raw.length <= 10 ? n * 1000 : n;
+    const d = new Date(ms);
+    setTsOut(`ISO: ${d.toISOString()}\nLocal: ${d.toLocaleString()}\nUnix (s): ${Math.floor(d.getTime()/1000)}\nUnix (ms): ${d.getTime()}`);
+  };
+  const doJson = () => { try { setJsonOut(JSON.stringify(JSON.parse(jsonIn), null, 2)); } catch (e:any) { setJsonOut('JSON tidak valid: ' + (e?.message||e)); } };
+  const doRegex = () => {
+    try {
+      const re = new RegExp(regexPattern, regexFlags);
+      const matches: string[] = [];
+      if (re.global) {
+        let m: RegExpExecArray | null;
+        while ((m = re.exec(regexText)) !== null) { matches.push(JSON.stringify(m)); if (m[0] === '') re.lastIndex++; }
+      } else {
+        const m = regexText.match(re); if (m) matches.push(JSON.stringify(m));
+      }
+      setRegexOut(matches.length ? matches.join('\n') : '(tidak ada match)');
+    } catch (e:any) { setRegexOut('Regex error: ' + (e?.message||e)); }
+  };
+
+  return (
+    <div className="fade-in" style={{ display:'grid', gap: 16, minWidth: 0 }}>
+      <PageHeader icon={<Globe2 size={20} />} title="ProxyPin Toolbox" subtitle="Toolkit proxy/network/debug (config proxy, request, encode, hash, timestamp, JSON, regex, diff) — fungsional dan ringan." right={<Chip tone="var(--accent)">Tools</Chip>} />
+
+      <div className="card" style={{ padding: 12 }}>
+        <div style={{ display:'flex', gap: 8, flexWrap:'wrap' }}>
+          {toolTabs.map(t => <button key={t.id} className={`pill-tab ${tool===t.id ? 'active' : ''}`} onClick={() => setTool(t.id)}>{t.label}</button>)}
+        </div>
+      </div>
+
+      {tool === 'proxy' && (
+        <SectionCard title="Proxy Config" icon={<Settings2 size={16} color="var(--accent)" />} right={<Chip tone={proxy.enabled ? 'var(--good)' : 'var(--muted)'}>{proxy.enabled ? 'Aktif (tersimpan)' : 'Nonaktif'}</Chip>}>
+          <div style={{ display:'grid', gap: 10 }}>
+            <div style={{ display:'grid', gridTemplateColumns:'repeat(auto-fit, minmax(min(100%,220px),1fr))', gap: 10 }}>
+              <label style={{ display:'grid', gap: 6 }}><span style={{ fontSize:12, color:'var(--muted)', fontWeight:700 }}>Host</span><input className="input" value={proxy.host} onChange={e=>setProxy(p=>({...p, host:e.target.value}))} /></label>
+              <label style={{ display:'grid', gap: 6 }}><span style={{ fontSize:12, color:'var(--muted)', fontWeight:700 }}>Port</span><input className="input" type="number" value={proxy.port} onChange={e=>setProxy(p=>({...p, port:Number(e.target.value||0)}))} /></label>
+              <label style={{ display:'grid', gap: 6 }}><span style={{ fontSize:12, color:'var(--muted)', fontWeight:700 }}>Type</span><CustomSelect value={proxy.type} onChange={v=>setProxy(p=>({...p, type:v}))} options={[{value:'HTTP',label:'HTTP'},{value:'HTTPS',label:'HTTPS'},{value:'SOCKS5',label:'SOCKS5'}]} /></label>
+            </div>
+            <label style={{ display:'grid', gap: 6 }}><span style={{ fontSize:12, color:'var(--muted)', fontWeight:700 }}>Bypass / No Proxy</span><input className="input" value={proxy.bypass} onChange={e=>setProxy(p=>({...p, bypass:e.target.value}))} /></label>
+            <label style={{ display:'grid', gap: 6 }}><span style={{ fontSize:12, color:'var(--muted)', fontWeight:700 }}>Catatan</span><textarea className="input" style={{ minHeight: 80 }} value={proxy.note} onChange={e=>setProxy(p=>({...p, note:e.target.value}))} /></label>
+            <div style={{ display:'flex', gap: 8, flexWrap:'wrap' }}>
+              <button className={proxy.enabled ? 'btn-danger' : 'btn-primary'} onClick={()=>setProxy(p=>({...p, enabled:!p.enabled}))}>{proxy.enabled ? 'Nonaktifkan' : 'Aktifkan / Simpan'}</button>
+              <button className="btn-ghost" onClick={()=>copyText(`${proxy.host}:${proxy.port}`)}>Copy Host:Port</button>
+            </div>
+            <InfoNote>Config proxy disimpan lokal (host/port/type/bypass). Untuk capture HTTPS MITM penuh seperti ProxyPin desktop/mobile, dibutuhkan engine proxy native khusus; modul ini fokus ke toolbox & konfigurasi yang stabil.</InfoNote>
+          </div>
+        </SectionCard>
+      )}
+
+      {tool === 'request' && (
+        <SectionCard title="HTTP Request Composer" icon={<Send size={16} color="var(--accent)" />} right={<Chip tone={loadingReq ? 'var(--warn)' : 'var(--muted)'}>{loadingReq ? 'Loading...' : resp.time ? `${resp.time} ms` : 'Ready'}</Chip>}>
+          <div style={{ display:'grid', gap: 10 }}>
+            <div style={{ display:'grid', gridTemplateColumns:'140px 1fr auto', gap: 8 }}>
+              <CustomSelect value={req.method} onChange={v=>setReq(r=>({...r, method:v}))} options={['GET','POST','PUT','PATCH','DELETE','HEAD','OPTIONS'].map(m=>({value:m,label:m}))} />
+              <input className="input" value={req.url} onChange={e=>setReq(r=>({...r, url:e.target.value}))} placeholder="https://..." />
+              <button className="btn-primary" onClick={sendRequest} disabled={loadingReq} style={{ display:'inline-flex', alignItems:'center', gap: 6 }}><Play size={14}/> Send</button>
+            </div>
+            <label style={{ display:'grid', gap: 6 }}><span style={{ fontSize:12, color:'var(--muted)', fontWeight:700 }}>Headers (JSON)</span><textarea className="input" style={{ minHeight: 90, fontFamily:'ui-monospace,monospace' }} value={req.headers} onChange={e=>setReq(r=>({...r, headers:e.target.value}))} /></label>
+            {!['GET','HEAD'].includes(req.method) && <label style={{ display:'grid', gap: 6 }}><span style={{ fontSize:12, color:'var(--muted)', fontWeight:700 }}>Body</span><textarea className="input" style={{ minHeight: 100, fontFamily:'ui-monospace,monospace' }} value={req.body} onChange={e=>setReq(r=>({...r, body:e.target.value}))} /></label>}
+            <div className="card-soft" style={{ padding: 12, display:'grid', gap: 8 }}>
+              <div style={{ fontSize:12, color:'var(--muted)' }}>Status: <b style={{ color:'var(--text)' }}>{resp.status}</b></div>
+              <label style={{ display:'grid', gap: 6 }}><span style={{ fontSize:12, color:'var(--muted)', fontWeight:700 }}>Response Headers</span><textarea className="input" readOnly style={{ minHeight: 90, fontFamily:'ui-monospace,monospace' }} value={resp.headers} /></label>
+              <label style={{ display:'grid', gap: 6 }}><span style={{ fontSize:12, color:'var(--muted)', fontWeight:700 }}>Response Body</span><textarea className="input" readOnly style={{ minHeight: 180, fontFamily:'ui-monospace,monospace' }} value={resp.body} /></label>
+              <div><button className="btn-ghost" onClick={()=>copyText(resp.body)} style={{ padding:'8px 10px', display:'inline-flex', alignItems:'center', gap: 6 }}><Copy size={14}/> Copy Body</button></div>
+            </div>
+          </div>
+        </SectionCard>
+      )}
+
+      {tool === 'encode' && (
+        <SectionCard title="Encode / Decode" icon={<Binary size={16} color="var(--accent)" />}>
+          <div style={{ display:'grid', gap: 10 }}>
+            <textarea className="input" style={{ minHeight: 120, fontFamily:'ui-monospace,monospace' }} value={encIn} onChange={e=>setEncIn(e.target.value)} placeholder="Input..." />
+            <div style={{ display:'flex', gap: 8, flexWrap:'wrap' }}>
+              <button className="btn-ghost" onClick={()=>setEncOut(b64Encode(encIn))}>Base64 Encode</button>
+              <button className="btn-ghost" onClick={()=>setEncOut(b64Decode(encIn))}>Base64 Decode</button>
+              <button className="btn-ghost" onClick={()=>setEncOut(encodeURIComponent(encIn))}>URL Encode</button>
+              <button className="btn-ghost" onClick={()=>{ try{ setEncOut(decodeURIComponent(encIn)); } catch { setEncOut('Error: URL decode gagal'); } }}>URL Decode</button>
+              <button className="btn-ghost" onClick={()=>setEncOut(toHex(encIn))}>To Hex</button>
+              <button className="btn-ghost" onClick={()=>setEncOut(fromHex(encIn))}>From Hex</button>
+            </div>
+            <textarea className="input" readOnly style={{ minHeight: 120, fontFamily:'ui-monospace,monospace' }} value={encOut} placeholder="Output..." />
+            <div><button className="btn-ghost" onClick={()=>copyText(encOut)} style={{ padding:'8px 10px', display:'inline-flex', alignItems:'center', gap: 6 }}><Copy size={14}/> Copy Output</button></div>
+          </div>
+        </SectionCard>
+      )}
+
+      {tool === 'hash' && (
+        <SectionCard title="Hash" icon={<Hash size={16} color="var(--accent)" />}>
+          <div style={{ display:'grid', gap: 10 }}>
+            <textarea className="input" style={{ minHeight: 100, fontFamily:'ui-monospace,monospace' }} value={hashIn} onChange={e=>setHashIn(e.target.value)} placeholder="Text to hash..." />
+            <div style={{ display:'flex', gap: 8, flexWrap:'wrap', alignItems:'center' }}>
+              <div style={{ width: 180 }}><CustomSelect value={hashAlgo} onChange={v=>setHashAlgo(v as any)} options={['SHA-1','SHA-256','SHA-384','SHA-512'].map(x=>({value:x,label:x}))} /></div>
+              <button className="btn-primary" onClick={doHash}>Generate Hash</button>
+              <button className="btn-ghost" onClick={()=>copyText(hashOut)}><Copy size={14}/> Copy</button>
+            </div>
+            <input className="input" readOnly value={hashOut} style={{ fontFamily:'ui-monospace,monospace' }} placeholder="Hash output..." />
+          </div>
+        </SectionCard>
+      )}
+
+      {tool === 'timestamp' && (
+        <SectionCard title="Timestamp Converter" icon={<Clock size={16} color="var(--accent)" />}>
+          <div style={{ display:'grid', gap: 10 }}>
+            <div style={{ display:'flex', gap: 8, flexWrap:'wrap' }}>
+              <input className="input" style={{ flex:'1 1 220px' }} value={tsIn} onChange={e=>setTsIn(e.target.value)} placeholder="Unix seconds/ms..." />
+              <button className="btn-ghost" onClick={()=>setTsIn(String(Math.floor(Date.now()/1000)))}><RefreshCw size={14}/> Now</button>
+              <button className="btn-primary" onClick={doTs}>Convert</button>
+            </div>
+            <textarea className="input" readOnly style={{ minHeight: 120, fontFamily:'ui-monospace,monospace' }} value={tsOut} placeholder="Hasil konversi..." />
+          </div>
+        </SectionCard>
+      )}
+
+      {tool === 'json' && (
+        <SectionCard title="JSON Formatter / Validator" icon={<Braces size={16} color="var(--accent)" />}>
+          <div style={{ display:'grid', gap: 10 }}>
+            <textarea className="input" style={{ minHeight: 160, fontFamily:'ui-monospace,monospace' }} value={jsonIn} onChange={e=>setJsonIn(e.target.value)} />
+            <div style={{ display:'flex', gap: 8, flexWrap:'wrap' }}>
+              <button className="btn-primary" onClick={doJson}>Format / Validate</button>
+              <button className="btn-ghost" onClick={()=>{ try { setJsonIn(JSON.stringify(JSON.parse(jsonIn))); } catch(e:any){ showAlert('JSON tidak valid: '+(e?.message||e),{title:'JSON'}); } }}>Minify</button>
+              <button className="btn-ghost" onClick={()=>copyText(jsonOut)}><Copy size={14}/> Copy</button>
+            </div>
+            <textarea className="input" readOnly style={{ minHeight: 180, fontFamily:'ui-monospace,monospace' }} value={jsonOut} />
+          </div>
+        </SectionCard>
+      )}
+
+      {tool === 'regex' && (
+        <SectionCard title="Regex Tester" icon={<Search size={16} color="var(--accent)" />}>
+          <div style={{ display:'grid', gap: 10 }}>
+            <div style={{ display:'grid', gridTemplateColumns:'1fr 120px auto', gap: 8 }}>
+              <input className="input" value={regexPattern} onChange={e=>setRegexPattern(e.target.value)} placeholder="Pattern" />
+              <input className="input" value={regexFlags} onChange={e=>setRegexFlags(e.target.value)} placeholder="Flags (gim)" />
+              <button className="btn-primary" onClick={doRegex}>Test</button>
+            </div>
+            <textarea className="input" style={{ minHeight: 110, fontFamily:'ui-monospace,monospace' }} value={regexText} onChange={e=>setRegexText(e.target.value)} placeholder="Text..." />
+            <textarea className="input" readOnly style={{ minHeight: 140, fontFamily:'ui-monospace,monospace' }} value={regexOut} placeholder="Matches..." />
+          </div>
+        </SectionCard>
+      )}
+
+      {tool === 'diff' && (
+        <SectionCard title="Text Diff (line)" icon={<ArrowLeftRight size={16} color="var(--accent)" />}>
+          <div style={{ display:'grid', gap: 10 }}>
+            <div style={{ display:'grid', gridTemplateColumns:'repeat(auto-fit, minmax(min(100%,260px),1fr))', gap: 10 }}>
+              <textarea className="input" style={{ minHeight: 160, fontFamily:'ui-monospace,monospace' }} value={diffA} onChange={e=>setDiffA(e.target.value)} placeholder="Text A" />
+              <textarea className="input" style={{ minHeight: 160, fontFamily:'ui-monospace,monospace' }} value={diffB} onChange={e=>setDiffB(e.target.value)} placeholder="Text B" />
+            </div>
+            <div className="card-soft" style={{ padding: 10, maxHeight: 260, overflow:'auto', fontFamily:'ui-monospace,monospace', fontSize: 12, lineHeight: 1.7 }}>
+              {diffRows.map((r,i)=>(<div key={i} style={{ whiteSpace:'pre-wrap', color: r.t==='add' ? 'var(--good)' : r.t==='del' ? 'var(--bad)' : 'var(--muted)' }}>{r.t==='add'?'+ ':r.t==='del'?'- ':'  '}{r.l}</div>))}
+            </div>
+          </div>
+        </SectionCard>
+      )}
+    </div>
+  );
+}
