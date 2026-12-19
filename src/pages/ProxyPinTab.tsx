@@ -691,12 +691,14 @@ export default function ProxyPinTab() {
                 <span style={{ fontSize: 12, color: 'var(--muted)' }}>Status:</span>
                 <Chip tone={respTone}>{resp.status}</Chip>
                 {resp.time > 0 && <span style={{ fontSize: 11.5, color: 'var(--muted)' }}>{resp.time} ms</span>}
+                {resp.body ? <span style={{ fontSize: 11.5, color: 'var(--muted)' }}>{(new Blob([resp.body]).size / 1024).toFixed(1)} KB body</span> : null}
               </div>
               <label style={{ display: 'grid', gap: 6 }}><span style={{ fontSize: 12, color: 'var(--muted)', fontWeight: 700 }}>Response Headers</span><textarea className="input" readOnly style={{ minHeight: 90, fontFamily: 'ui-monospace,monospace' }} value={resp.headers} /></label>
               <label style={{ display: 'grid', gap: 6 }}><span style={{ fontSize: 12, color: 'var(--muted)', fontWeight: 700 }}>Response Body</span><textarea className="input" readOnly style={{ minHeight: 180, fontFamily: 'ui-monospace,monospace' }} value={resp.body} /></label>
               <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
                 <button className="btn-ghost" onClick={() => copyText(resp.body)} style={{ padding: '8px 10px', display: 'inline-flex', alignItems: 'center', gap: 6 }}><Copy size={14} /> Copy Body</button>
                 <button className="btn-ghost" onClick={() => { try { setResp((r) => ({ ...r, body: JSON.stringify(JSON.parse(r.body), null, 2) })); } catch { showAlert('Response body bukan JSON valid.', { title: 'Format JSON' }); } }} style={{ padding: '8px 10px', display: 'inline-flex', alignItems: 'center', gap: 6 }}>Format JSON</button>
+                <button className="btn-ghost" onClick={() => downloadTextFile(`response-${Date.now()}.txt`, resp.body || '', 'text/plain')} style={{ padding: '8px 10px', display: 'inline-flex', alignItems: 'center', gap: 6 }}><Download size={14} /> Save Body</button>
                 <button className="btn-ghost" onClick={() => copyText(resp.headers)} style={{ padding: '8px 10px', display: 'inline-flex', alignItems: 'center', gap: 6 }}><Copy size={14} /> Copy Headers</button>
                 <button className="btn-ghost" onClick={() => copyText(buildCurl(applyEnvToRequest(req, env)))} style={{ padding: '8px 10px', display: 'inline-flex', alignItems: 'center', gap: 6 }}><Copy size={14} /> Copy cURL</button>
                 <button className="btn-ghost" onClick={() => copyText(buildFetch(applyEnvToRequest(req, env)))} style={{ padding: '8px 10px', display: 'inline-flex', alignItems: 'center', gap: 6 }}><Copy size={14} /> Copy Fetch</button>
@@ -719,12 +721,12 @@ export default function ProxyPinTab() {
                 </div>
               </div>
               {savedReqs.slice(0, 30).map((it) => (
-                <div key={it.id} style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) auto auto', gap: 8, alignItems: 'center' }}>
+                <div key={it.id} style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
                   <input
                     className="input"
                     value={it.name}
                     onChange={(e) => setSavedReqs((p) => (p || []).map((x) => (x.id === it.id ? { ...x, name: e.target.value } : x)))}
-                    style={{ fontSize: 11.5, padding: '6px 8px', minWidth: 0 }}
+                    style={{ fontSize: 11.5, padding: '6px 8px', minWidth: 0, flex: '1 1 180px' }}
                     title={`${it.method} ${it.url}`}
                   />
                   <button className="btn-ghost" style={{ padding: '6px 8px', fontSize: 11 }} onClick={() => { loadDraft({ method: it.method, url: it.url, headers: it.headers || '{}', body: it.body || '' }); setTool('request'); }}>Buka</button>
