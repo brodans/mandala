@@ -59,7 +59,9 @@ export default function SpeedControlCard({ state, serverId, setServerId, servers
             <Chip tone="#f59e0b">↑ {state.uploadMbps ? state.uploadMbps.toFixed(2) : '-'} Mbps</Chip>
           </div>
           {!running ? (
-            <button className="btn-primary" onClick={onStart} style={{ display: 'inline-flex', alignItems: 'center', gap: 8, minWidth: 140, justifyContent:'center' }}><Play size={16} /> Mulai Tes</button>
+            <button className="btn-primary" onClick={onStart} style={{ display: 'inline-flex', alignItems: 'center', gap: 8, minWidth: 160, justifyContent:'center', padding:'13px 22px', fontSize: 14 }}>
+              <Play size={16} /> {state.phase === 'complete' || state.phase === 'error' ? 'Ulangi Tes' : 'Mulai Tes'}
+            </button>
           ) : (
             <button className="btn-danger" onClick={onStop} style={{ display: 'inline-flex', alignItems: 'center', gap: 8, minWidth: 140, justifyContent:'center', padding:'12px 20px' }}><Square size={16} /> Batal</button>
           )}
