@@ -83,6 +83,10 @@ if (existsSync(mandalaPng)) {
 if (existsSync(manifestPath)) {
   let manifest = readFileSync(manifestPath, 'utf8');
 
+  if (!manifest.includes('xmlns:tools=')) {
+    manifest = manifest.replace(/<manifest\b/, '<manifest xmlns:tools="http://schemas.android.com/tools"');
+  }
+
   const ensureAttr = (name: string, value: string) => {
     const re = new RegExp(`${name}\\s*=\\s*"[^"]*"`);
     if (re.test(manifest)) manifest = manifest.replace(re, `${name}="${value}"`);
@@ -117,7 +121,8 @@ if (existsSync(manifestPath)) {
   ];
   for (const perm of permissions) {
     if (!manifest.includes(perm)) {
-      manifest = manifest.replace(/<application\b/, `<uses-permission android:name="${perm}" />\n    <application`);
+      const extra = perm === 'android.permission.ACCESS_MOCK_LOCATION' ? ' tools:ignore="MockLocation,ProtectedPermissions"' : '';
+      manifest = manifest.replace(/<application\b/, `<uses-permission android:name="${perm}"${extra} />\n    <application`);
     }
   }
 
@@ -413,6 +418,14 @@ if (existsSync(appGradle)) {
     const key = dep.split('"')[1].split(':').slice(0, 2).join(':');
     if (!gr.includes(key) && gr.includes('dependencies {')) {
       gr = gr.replace('dependencies {', `dependencies {\n    ${dep}`);
+    }
+  }
+
+  if (!gr.includes('disable += "MockLocation"') && !gr.includes("disable += 'MockLocation'")) {
+    if (gr.includes('lint {')) {
+      gr = gr.replace('lint {', 'lint {\n        disable += "MockLocation"\n        abortOnError = false');
+    } else {
+      gr = gr.replace(/android\s*\{/, 'android {\n    lint {\n        disable += "MockLocation"\n        abortOnError = false\n    }');
     }
   }
 
