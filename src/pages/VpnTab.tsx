@@ -98,14 +98,25 @@ export default function VpnTab() {
 
   const pushLog = (msg: string) => setLogs(prev => [`${new Date().toLocaleTimeString('id-ID')} — ${msg}`, ...prev].slice(0, 100));
 
-  const addManual = () => {
+  const addManual = async () => {
     const srv = server.trim();
+    const pPort = Math.max(1, Math.min(65535, Number(port) || 1194));
     if (!srv) { showAlert('Isi alamat server VPN terlebih dahulu.', { title: 'Server Kosong' }); return; }
+    // Prefer Rust validation in Tauri runtime
+    try {
+      const hasTauri = typeof window !== 'undefined' && ('__TAURI_INTERNALS__' in (window as any) || '__TAURI__' in (window as any));
+      if (hasTauri) {
+        await invoke('validate_vpn_profile', { server: srv, port: pPort, proto });
+      }
+    } catch (e: any) {
+      showAlert(String(e?.message || e || 'Profil VPN tidak valid'), { title: 'Validasi Gagal' });
+      return;
+    }
     const p: VpnProfile = {
       id: uid(),
       name: name.trim() || srv,
       server: srv,
-      port: Math.max(1, Math.min(65535, Number(port) || 1194)),
+      port: pPort,
       proto,
       username: username.trim() || undefined,
       password: password || undefined,
