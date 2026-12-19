@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Contact, Eye, Pause, Play, RefreshCw, Settings, Square, PhoneCall } from 'lucide-react';
+import { Contact, Eye, Play, RefreshCw, Settings, Square, PhoneCall } from 'lucide-react';
 import { Chip, Metric, InfoNote, PageHeader } from '../components/ui';
 import { useRedialer } from '../hooks/useRedialer';
 import { useRedialPresets } from '../hooks/useRedialPresets';

@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { CellTowerIcon } from './_CellIcon';
-import { Info, Radio, RefreshCw, Shield, Signal, Smartphone, Wifi, Gauge, Zap } from 'lucide-react';
+import { Info, Radio, Shield, Signal, Wifi, Gauge, Zap } from 'lucide-react';
 import type { SignalInfo, TabId } from '../types';
 import { dbmToPercent } from '../lib/format';
 import { SectionCard, Row, Chip, EmptyState, PageHeader } from '../components/ui';

@@ -1,4 +1,4 @@
-import { store, KEYS } from './storage';
+import { store } from './storage';
 import type { SpeedTestState } from '../types';
 
 export interface SpeedHistoryEntry {

@@ -33,7 +33,7 @@ export class SpeedTestEngine {
 
   stop() { this.abort?.abort(); this.abort = null; }
 
-  private async pickBestServer(requested: SpeedTestServer, signal: AbortSignal, onUpdate: Listener, base: SpeedTestState): Promise<SpeedTestServer> {
+  private async pickBestServer(signal: AbortSignal, onUpdate: Listener, base: SpeedTestState): Promise<SpeedTestServer> {
     const candidates = defaultServers.filter(s => s.id !== 'auto');
     let best: SpeedTestServer = candidates[0];
     let bestPing = Infinity;
@@ -65,7 +65,7 @@ export class SpeedTestEngine {
       emit({ ...base, serverName: requested.id === 'auto' ? 'Mencari server terdekat...' : requested.name });
 
       if (requested.id === 'auto') {
-        server = await this.pickBestServer(requested, signal, onUpdate, base);
+        server = await this.pickBestServer(signal, onUpdate, base);
       }
 
       // Ping

@@ -1,5 +1,3 @@
-import { store } from './storage';
-
 export interface DiagnosticResult {
   name: string;
   ok: boolean;

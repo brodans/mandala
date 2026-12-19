@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import type { SpeedTestState, SpeedTestServer } from '../types';
+import type { SpeedTestState } from '../types';
 import { store, KEYS } from '../lib/storage';
 import { SpeedTestEngine, defaultServers } from '../lib/speedtest';
 import { addSpeedHistory, getSpeedHistory, clearSpeedHistory, type SpeedHistoryEntry } from '../lib/speedHistory';

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Download, Settings, Trash2, Upload, X, CheckCircle2, AlertCircle } from 'lucide-react';
-import { SectionCard, InfoNote } from './ui';
+import { InfoNote } from './ui';
 import { clearAllSettings, exportSettings, importSettings, runDiagnostics, type DiagnosticResult } from '../lib/diagnostics';
 import { showConfirm } from '../lib/uiDialog';
 import { notify } from '../lib/notifications';

@@ -81,9 +81,6 @@ function circleGeoJSON(center: Pt, radiusMeters: number, points = 48) {
   };
 }
 
-function emptyLine(): any {
-  return { type: 'FeatureCollection', features: [{ type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: [] } }] };
-}
 function lineFromPts(pts: Pt[]): any {
   return { type: 'FeatureCollection', features: [{ type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: pts.map(p => [p.lng, p.lat]) } }] };
 }

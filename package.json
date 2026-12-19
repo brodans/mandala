@@ -22,7 +22,6 @@
     "@types/react": "^19.2.17",
     "@types/react-dom": "^19.2.3",
     "@vitejs/plugin-react": "^6.0.3",
-    "autoprefixer": "^10.5.2",
     "postcss": "^8.5.16",
     "tailwindcss": "^4.3.1",
     "tsx": "^4.22.4",
@@ -35,7 +34,6 @@
     "@tauri-apps/plugin-opener": "^2.7.3",
     "lucide-react": "^1.22.0",
     "maplibre-gl": "^5.24.2",
-    "motion": "^12.42.0",
     "react": "^19.2.7",
     "react-dom": "^19.2.7"
   }

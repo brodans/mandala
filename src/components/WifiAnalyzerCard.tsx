@@ -1,13 +1,11 @@
 import CustomSelect from './CustomSelect';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Copy, Download, Radar, RefreshCw, Search, Settings, Share2, Signal, Star, Wifi, WifiOff } from 'lucide-react';
+import { Copy, Download, Radar, RefreshCw, Search, Share2, Wifi, WifiOff } from 'lucide-react';
 import { SectionCard, EmptyState, Chip, Metric } from './ui';
 import type { WifiNetwork } from '../types';
 import { getWifiScan, hasPermission, requestLocationPermission, shareText } from '../lib/bridge';
-import * as bridge from '../lib/bridge';
 import { dbmLevel } from '../lib/format';
 import WifiChannelChart from './WifiChannelChart';
-import { showAlert } from '../lib/uiDialog';
 import {
   bandLabel,
   bestChannelPerBand,
@@ -22,7 +20,6 @@ import {
   toApInput,
   vendorFromBssid,
   type ChannelRating,
-  type WifiBand,
 } from '../lib/wifiAnalysis';
 import { analyzeChannels } from '../lib/wifiEngine';
 
@@ -162,15 +159,6 @@ export default function WifiAnalyzerCard() {
     if (nativeRatings && nativeRatings.sig === inputsSig) return nativeRatings.list;
     return computeChannelRatingsLocal(apInputs);
   }, [nativeRatings, inputsSig, apInputs]);
-
-  const channelRatings = useMemo(() => {
-    const byBand: Record<'2.4' | '5' | '6', Record<number, { count: number; maxRssi: number; score: number }>> = { '2.4': {}, '5': {}, '6': {} };
-    for (const r of ratings) {
-      if (r.band !== '2.4' && r.band !== '5' && r.band !== '6') continue;
-      byBand[r.band][r.channel] = { count: r.aps, maxRssi: r.maxRssi, score: r.score };
-    }
-    return byBand;
-  }, [ratings]);
 
   const recommendations = useMemo(() => bestChannelPerBand(ratings), [ratings]);
 
