@@ -1,5 +1,6 @@
 package com.mandala.net
 
+import android.app.AlarmManager
 import android.app.PendingIntent
 import android.appwidget.AppWidgetManager
 import android.appwidget.AppWidgetProvider
@@ -11,14 +12,39 @@ import android.net.NetworkCapabilities
 import android.net.wifi.WifiManager
 import android.os.Build
 import android.provider.Settings
+import android.view.View
 import android.widget.RemoteViews
+import org.json.JSONObject
 import java.net.Inet4Address
 import java.net.NetworkInterface
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 class WifiWidgetProvider : AppWidgetProvider() {
 
+    data class WidgetConfig(
+        val title: String,
+        val showTitle: Boolean,
+        val showStatus: Boolean,
+        val showSignal: Boolean,
+        val showIp: Boolean,
+        val showExtra: Boolean,
+        val showBand: Boolean,
+        val showChannel: Boolean,
+        val showLinkSpeed: Boolean,
+        val showBssid: Boolean,
+        val showSecurity: Boolean,
+        val showUpdated: Boolean,
+        val showButtons: Boolean,
+        val refreshMin: Int
+    )
+
     companion object {
         const val ACTION_REFRESH_WIFI = "com.mandala.net.widget.REFRESH_WIFI"
+        const val PREFS = "mandala_wifi_widget"
+        private const val REFRESH_REQUEST_CODE = 8842
+        private val ALLOWED_REFRESH = intArrayOf(0, 15, 30, 60, 180, 360)
 
         fun updateAll(context: Context) {
             val mgr = AppWidgetManager.getInstance(context) ?: return
@@ -30,10 +56,116 @@ class WifiWidgetProvider : AppWidgetProvider() {
             }
             context.sendBroadcast(intent)
         }
+
+        fun readConfig(context: Context): WidgetConfig {
+            val p = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            val rawRefresh = p.getInt("refreshMin", 30)
+            val refresh = if (ALLOWED_REFRESH.contains(rawRefresh)) rawRefresh else 30
+            val rawTitle = p.getString("title", "Mandala Wi-Fi")?.replace(Regex("\\s+"), " ")?.trim().orEmpty()
+            return WidgetConfig(
+                title = (rawTitle.ifBlank { "Mandala Wi-Fi" }).take(40),
+                showTitle = p.getBoolean("showTitle", true),
+                showStatus = p.getBoolean("showStatus", true),
+                showSignal = p.getBoolean("showSignal", true),
+                showIp = p.getBoolean("showIp", true),
+                showExtra = p.getBoolean("showExtra", true),
+                showBand = p.getBoolean("showBand", true),
+                showChannel = p.getBoolean("showChannel", true),
+                showLinkSpeed = p.getBoolean("showLinkSpeed", true),
+                showBssid = p.getBoolean("showBssid", false),
+                showSecurity = p.getBoolean("showSecurity", true),
+                showUpdated = p.getBoolean("showUpdated", false),
+                showButtons = p.getBoolean("showButtons", true),
+                refreshMin = refresh
+            )
+        }
+
+        fun getConfigJson(context: Context): String {
+            val c = readConfig(context)
+            val o = JSONObject()
+            o.put("title", c.title)
+            o.put("showTitle", c.showTitle)
+            o.put("showStatus", c.showStatus)
+            o.put("showSignal", c.showSignal)
+            o.put("showIp", c.showIp)
+            o.put("showExtra", c.showExtra)
+            o.put("showBand", c.showBand)
+            o.put("showChannel", c.showChannel)
+            o.put("showLinkSpeed", c.showLinkSpeed)
+            o.put("showBssid", c.showBssid)
+            o.put("showSecurity", c.showSecurity)
+            o.put("showUpdated", c.showUpdated)
+            o.put("showButtons", c.showButtons)
+            o.put("refreshMin", c.refreshMin)
+            return o.toString()
+        }
+
+        fun saveConfig(context: Context, json: String): Boolean {
+            return try {
+                val o = JSONObject(json)
+                val current = readConfig(context)
+                val title = o.optString("title", current.title).replace(Regex("\\s+"), " ").trim().take(40).ifBlank { "Mandala Wi-Fi" }
+                val reqRefresh = o.optInt("refreshMin", current.refreshMin)
+                val refresh = ALLOWED_REFRESH.minByOrNull { kotlin.math.abs(it - reqRefresh) } ?: 30
+                val p = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+                p.edit()
+                    .putString("title", title)
+                    .putBoolean("showTitle", o.optBoolean("showTitle", current.showTitle))
+                    .putBoolean("showStatus", o.optBoolean("showStatus", current.showStatus))
+                    .putBoolean("showSignal", o.optBoolean("showSignal", current.showSignal))
+                    .putBoolean("showIp", o.optBoolean("showIp", current.showIp))
+                    .putBoolean("showExtra", o.optBoolean("showExtra", current.showExtra))
+                    .putBoolean("showBand", o.optBoolean("showBand", current.showBand))
+                    .putBoolean("showChannel", o.optBoolean("showChannel", current.showChannel))
+                    .putBoolean("showLinkSpeed", o.optBoolean("showLinkSpeed", current.showLinkSpeed))
+                    .putBoolean("showBssid", o.optBoolean("showBssid", current.showBssid))
+                    .putBoolean("showSecurity", o.optBoolean("showSecurity", current.showSecurity))
+                    .putBoolean("showUpdated", o.optBoolean("showUpdated", current.showUpdated))
+                    .putBoolean("showButtons", o.optBoolean("showButtons", current.showButtons))
+                    .putInt("refreshMin", refresh)
+                    .apply()
+                scheduleRefresh(context, refresh)
+                updateAll(context)
+                true
+            } catch (_: Throwable) { false }
+        }
+
+        fun scheduleRefresh(context: Context, minutes: Int) {
+            try {
+                val am = context.applicationContext.getSystemService(Context.ALARM_SERVICE) as? AlarmManager ?: return
+                val intent = Intent(context.applicationContext, WifiWidgetProvider::class.java).apply { action = ACTION_REFRESH_WIFI }
+                val pi = PendingIntent.getBroadcast(
+                    context.applicationContext,
+                    REFRESH_REQUEST_CODE,
+                    intent,
+                    PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+                )
+                am.cancel(pi)
+                if (minutes <= 0) return
+                val triggerAt = System.currentTimeMillis() + minutes * 60_000L
+                am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAt, pi)
+            } catch (_: Throwable) {}
+        }
+
+        fun refreshNow(context: Context) {
+            updateAll(context)
+            scheduleRefresh(context, readConfig(context).refreshMin)
+        }
     }
 
     override fun onUpdate(context: Context, appWidgetManager: AppWidgetManager, appWidgetIds: IntArray) {
         for (id in appWidgetIds) updateWidget(context, appWidgetManager, id)
+        scheduleRefresh(context, readConfig(context).refreshMin)
+    }
+
+    override fun onEnabled(context: Context) {
+        super.onEnabled(context)
+        scheduleRefresh(context, readConfig(context).refreshMin)
+    }
+
+    override fun onDisabled(context: Context) {
+        super.onDisabled(context)
+        scheduleRefresh(context, 0)
     }
 
     override fun onReceive(context: Context, intent: Intent) {
@@ -41,7 +173,6 @@ class WifiWidgetProvider : AppWidgetProvider() {
         val action = intent.action ?: return
         if (
             action == ACTION_REFRESH_WIFI ||
-            action == AppWidgetManager.ACTION_APPWIDGET_UPDATE ||
             action == "android.net.wifi.WIFI_STATE_CHANGED" ||
             action == "android.net.conn.CONNECTIVITY_CHANGE" ||
             action == "android.net.wifi.STATE_CHANGE"
@@ -49,17 +180,38 @@ class WifiWidgetProvider : AppWidgetProvider() {
             val mgr = AppWidgetManager.getInstance(context) ?: return
             val ids = mgr.getAppWidgetIds(ComponentName(context, WifiWidgetProvider::class.java))
             for (id in ids) updateWidget(context, mgr, id)
+            if (action == ACTION_REFRESH_WIFI) scheduleRefresh(context, readConfig(context).refreshMin)
         }
     }
 
     private fun updateWidget(context: Context, appWidgetManager: AppWidgetManager, appWidgetId: Int) {
         val views = RemoteViews(context.packageName, R.layout.widget_wifi_info)
         val info = readWifiInfo(context)
+        val cfg = readConfig(context)
 
+        views.setViewVisibility(R.id.widget_wifi_title, if (cfg.showTitle) View.VISIBLE else View.GONE)
+        views.setViewVisibility(R.id.widget_wifi_status, if (cfg.showStatus) View.VISIBLE else View.GONE)
+        views.setViewVisibility(R.id.widget_wifi_signal, if (cfg.showSignal) View.VISIBLE else View.GONE)
+        views.setViewVisibility(R.id.widget_wifi_ip, if (cfg.showIp) View.VISIBLE else View.GONE)
+        views.setViewVisibility(R.id.widget_wifi_extra, if (cfg.showExtra) View.VISIBLE else View.GONE)
+        views.setViewVisibility(R.id.widget_wifi_actions, if (cfg.showButtons) View.VISIBLE else View.GONE)
+
+        val extraParts = ArrayList<String>()
+        if (cfg.showBand && info.band != "-") extraParts.add(info.band)
+        if (cfg.showChannel && info.channel > 0) extraParts.add("CH ${info.channel}")
+        if (cfg.showLinkSpeed && info.link != "-") extraParts.add(info.link)
+        if (cfg.showSecurity && info.security != "-") extraParts.add(info.security)
+        if (cfg.showBssid && info.bssid != "-") extraParts.add(info.bssid)
+        if (cfg.showUpdated) {
+            try { extraParts.add(SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date())) } catch (_: Throwable) {}
+        }
+        val extraText = extraParts.joinToString(" • ")
+
+        views.setTextViewText(R.id.widget_wifi_title, cfg.title)
         views.setTextViewText(R.id.widget_wifi_ssid, info.ssid)
         views.setTextViewText(R.id.widget_wifi_signal, info.signal)
         views.setTextViewText(R.id.widget_wifi_ip, info.ip)
-        views.setTextViewText(R.id.widget_wifi_extra, info.extra)
+        views.setTextViewText(R.id.widget_wifi_extra, extraText)
         views.setTextViewText(R.id.widget_wifi_status, info.status)
         views.setTextColor(R.id.widget_wifi_status, info.statusColor)
 
@@ -87,7 +239,12 @@ class WifiWidgetProvider : AppWidgetProvider() {
         val ip: String,
         val extra: String,
         val status: String,
-        val statusColor: Int
+        val statusColor: Int,
+        val band: String,
+        val channel: Int,
+        val link: String,
+        val security: String,
+        val bssid: String
     )
 
     private fun readWifiInfo(context: Context): WifiInfo {
@@ -101,10 +258,10 @@ class WifiWidgetProvider : AppWidgetProvider() {
             val enabled = wm?.isWifiEnabled == true
 
             if (!enabled) {
-                return WifiInfo("Wi-Fi Mati", "- dBm", "IP: -", "Nyalakan Wi-Fi untuk melihat detail", "OFF", 0xFF94A3B8.toInt())
+                return WifiInfo("Wi-Fi Mati", "- dBm", "IP: -", "Nyalakan Wi-Fi untuk melihat detail", "OFF", 0xFF94A3B8.toInt(), "-", 0, "-", "-", "-")
             }
             if (!isWifi || wifiInfo == null) {
-                return WifiInfo("Tidak Terhubung", "- dBm", "IP: -", "Tap untuk membuka Wi-Fi", "DISCONNECTED", 0xFFF59E0B.toInt())
+                return WifiInfo("Tidak Terhubung", "- dBm", "IP: -", "Tap untuk membuka Wi-Fi", "DISCONNECTED", 0xFFF59E0B.toInt(), "-", 0, "-", "-", "-")
             }
 
             val rawSsid = wifiInfo.ssid?.trim('"') ?: ""
@@ -127,12 +284,35 @@ class WifiWidgetProvider : AppWidgetProvider() {
             val channel = freqToChannel(freq)
             val ip = ipString(wifiInfo.ipAddress) ?: localIpv4() ?: "-"
             val bssid = wifiInfo.bssid?.takeIf { it.isNotBlank() && it != "02:00:00:00:00:00" } ?: "-"
-            val extra = "$band${if (channel > 0) " • CH $channel" else ""} • $link • $bssid"
+            val security = readSecurity(context, wifiInfo.bssid)
+            val extra = "$band${if (channel > 0) " • CH $channel" else ""} • $link • $security • $bssid"
             val signal = "$rssi dBm • $pct%"
 
-            WifiInfo(ssid, signal, "IP: $ip", extra, "CONNECTED", 0xFF22C55E.toInt())
+            WifiInfo(ssid, signal, "IP: $ip", extra, "CONNECTED", 0xFF22C55E.toInt(), band, channel, link, security, bssid)
         } catch (_: Throwable) {
-            WifiInfo("Wi-Fi", "- dBm", "IP: -", "Tidak bisa membaca data Wi-Fi", "ERROR", 0xFFEF4444.toInt())
+            WifiInfo("Wi-Fi", "- dBm", "IP: -", "Tidak bisa membaca data Wi-Fi", "ERROR", 0xFFEF4444.toInt(), "-", 0, "-", "-", "-")
+        }
+    }
+
+    private fun readSecurity(context: Context, bssid: String?): String {
+        if (bssid.isNullOrBlank()) return "-"
+        return try {
+            val wm = context.applicationContext.getSystemService(Context.WIFI_SERVICE) as? WifiManager ?: return "-"
+            @Suppress("DEPRECATION")
+            val hit = wm.scanResults?.firstOrNull { it.BSSID != null && it.BSSID.equals(bssid, ignoreCase = true) }
+            securityFromCapabilities(hit?.capabilities)
+        } catch (_: Throwable) { "-" }
+    }
+
+    private fun securityFromCapabilities(caps: String?): String {
+        val c = (caps ?: "").uppercase(Locale.US)
+        if (c.isBlank()) return "-"
+        return when {
+            c.contains("SAE") || c.contains("WPA3") -> if (c.contains("WPA2") || c.contains("RSN")) "WPA2/WPA3" else "WPA3"
+            c.contains("WPA2") || c.contains("RSN") -> "WPA2"
+            c.contains("WPA") -> "WPA"
+            c.contains("WEP") -> "WEP"
+            else -> "Open"
         }
     }
 

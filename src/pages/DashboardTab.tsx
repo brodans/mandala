@@ -5,6 +5,7 @@ import type { SignalInfo, TabId } from '../types';
 import { dbmToPercent } from '../lib/format';
 import { SectionCard, Row, Chip, EmptyState, PageHeader } from '../components/ui';
 import WifiAnalyzerCard from '../components/WifiAnalyzerCard';
+import WifiWidgetCard from '../components/WifiWidgetCard';
 import SignalStatsBanner from '../components/SignalStatsBanner';
 import SignalBandBadge from '../components/SignalBandBadge';
 import * as bridge from '../lib/bridge';
@@ -334,6 +335,7 @@ export default function DashboardTab({ signal: s, onNavigate, onInfoClick }: Pro
             <Row label="Alamat MAC" value={s.wifiMac} mono />
           </SectionCard>
           <WifiAnalyzerCard />
+          <WifiWidgetCard />
         </div>
       )}
 
@@ -437,6 +439,7 @@ export default function DashboardTab({ signal: s, onNavigate, onInfoClick }: Pro
       {section === 'analyzer' && (
         <div className="fade-in" style={{ display: 'grid', gap: 16 }}>
           <WifiAnalyzerCard />
+          <WifiWidgetCard />
         </div>
       )}
     </div>

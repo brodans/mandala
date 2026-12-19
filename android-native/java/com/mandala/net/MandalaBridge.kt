@@ -670,6 +670,21 @@ class MandalaBridge(private val activity: Activity) {
     }
 
     @JavascriptInterface
+    fun getWifiWidgetConfig(): String {
+        return try { WifiWidgetProvider.getConfigJson(activity) } catch (_: Throwable) { "{}" }
+    }
+
+    @JavascriptInterface
+    fun setWifiWidgetConfig(json: String): Boolean {
+        return try { WifiWidgetProvider.saveConfig(activity, json) } catch (_: Throwable) { false }
+    }
+
+    @JavascriptInterface
+    fun refreshWifiWidget(): Boolean {
+        return try { WifiWidgetProvider.refreshNow(activity); true } catch (_: Throwable) { false }
+    }
+
+    @JavascriptInterface
     fun getWifiScan(): String {
         return try {
             val wm = activity.applicationContext.getSystemService(Context.WIFI_SERVICE) as android.net.wifi.WifiManager

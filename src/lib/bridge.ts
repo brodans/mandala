@@ -5,6 +5,7 @@
  * - On plain browser dev: returns safe fallbacks so the UI remains fully usable.
  */
 import type { SignalInfo, AppInfo, BlockedCall, BlockedAttempt, DeviceSnapshot, WifiNetwork } from '../types';
+import { WIFI_WIDGET_PREVIEW_KEY, defaultWifiWidgetConfig, normalizeWifiWidgetConfig, type WifiWidgetConfig } from './wifiWidget';
 import { defaultSignal } from '../types';
 import { showAlert } from './uiDialog';
 
@@ -69,6 +70,10 @@ declare global {
       vpnDisconnect?: () => void;
       vpnGetStatus?: () => string;
       vpnImportConfig?: (name: string, config: string) => string;
+      // Wi-Fi widget
+      getWifiWidgetConfig?: () => string;
+      setWifiWidgetConfig?: (json: string) => boolean;
+      refreshWifiWidget?: () => boolean;
       openMockLocationSettings?: () => void;
     };
     __MANDALA_NATIVE__?: boolean;
@@ -389,4 +394,32 @@ export function openLocationSettings() {
 export function getAppIcon(packageName: string): string {
   if (hasAndroid() && window.AndroidMandala?.getAppIcon) return window.AndroidMandala.getAppIcon(packageName) || '';
   return '';
+}
+
+
+export function getWifiWidgetConfig(): WifiWidgetConfig {
+  if (hasAndroid() && window.AndroidMandala?.getWifiWidgetConfig) {
+    return normalizeWifiWidgetConfig(safeJson(window.AndroidMandala.getWifiWidgetConfig(), {}));
+  }
+  try {
+    return normalizeWifiWidgetConfig(JSON.parse(localStorage.getItem(WIFI_WIDGET_PREVIEW_KEY) || 'null') || defaultWifiWidgetConfig);
+  } catch {
+    return { ...defaultWifiWidgetConfig };
+  }
+}
+
+export function setWifiWidgetConfig(config: WifiWidgetConfig): boolean {
+  const normalized = normalizeWifiWidgetConfig(config);
+  if (hasAndroid() && window.AndroidMandala?.setWifiWidgetConfig) {
+    try { return !!window.AndroidMandala.setWifiWidgetConfig(JSON.stringify(normalized)); } catch { return false; }
+  }
+  try { localStorage.setItem(WIFI_WIDGET_PREVIEW_KEY, JSON.stringify(normalized)); } catch { /* ignore */ }
+  return true;
+}
+
+export function refreshWifiWidget(): boolean {
+  if (hasAndroid() && window.AndroidMandala?.refreshWifiWidget) {
+    try { return !!window.AndroidMandala.refreshWifiWidget(); } catch { return false; }
+  }
+  return false;
 }
