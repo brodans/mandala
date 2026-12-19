@@ -92,6 +92,7 @@ export default function WifiAnalyzerCard() {
   const [intervalSec, setIntervalSec] = useState(10);
   const [selected, setSelected] = useState<string>('');
   const [history, setHistory] = useState<Record<string, { t: number; rssi: number }[]>>({});
+  const [snapshots, setSnapshots] = useState<{ts:number; count:number; best:string; bestRssi:number}[]>(() => { try { return JSON.parse(localStorage.getItem('mandala_wifi_snaps')||'[]'); } catch { return []; } });
   const lastScanRef = useRef<number>(0);
 
   const refresh = async () => {
@@ -212,6 +213,14 @@ export default function WifiAnalyzerCard() {
       .sort((a,b)=> (b.score-a.score) || (a.count-b.count) || (a.maxRssi-b.maxRssi))[0];
     return { '2.4': pick('2.4'), '5': pick('5'), '6': pick('6') };
   }, [channelRatings]);
+
+  const saveSnapshot = () => {
+    const best = [...filtered].sort((a,b)=>b.rssi-a.rssi)[0];
+    const snap = { ts: Date.now(), count: filtered.length, best: best?.ssid || best?.bssid || '-', bestRssi: best?.rssi ?? -127 };
+    const next = [snap, ...snapshots].slice(0, 30);
+    setSnapshots(next);
+    try { localStorage.setItem('mandala_wifi_snaps', JSON.stringify(next)); } catch {}
+  };
 
   const exportJson = () => {
     const blob = new Blob([JSON.stringify({ exportedAt: new Date().toISOString(), networks: filtered }, null, 2)], { type: 'application/json' });
@@ -353,6 +362,7 @@ export default function WifiAnalyzerCard() {
           <button className="btn-ghost" onClick={exportJson} style={{ padding:'7px 10px', display:'inline-flex', gap:6, alignItems:'center' }}><Download size={14}/> JSON</button>
           <button className="btn-ghost" onClick={copySelected} style={{ padding:'7px 10px', display:'inline-flex', gap:6, alignItems:'center' }}><Copy size={14}/> Copy Detail</button>
           <button className="btn-ghost" onClick={async ()=>{ const text = filtered.map(n=>`${n.ssid||'(hidden)'}\t${n.bssid}\t${n.rssi}dBm\tCH${n._ch}\t${bandLabel(n.frequency)}\t${n.security}`).join('\n'); try{ await navigator.clipboard?.writeText(text); }catch{} await shareText(text); }} style={{ padding:'7px 10px', display:'inline-flex', gap:6, alignItems:'center' }}><Copy size={14}/> Copy Semua</button>
+          <button className="btn-ghost" onClick={saveSnapshot} style={{ padding:'7px 10px', display:'inline-flex', gap:6, alignItems:'center' }}>Simpan Snapshot</button>
         </div>
 
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0,1fr))', gap: 10 }}>
@@ -511,8 +521,23 @@ export default function WifiAnalyzerCard() {
           </div>
         )}
 
+        {snapshots.length > 0 && (
+          <div className="card-soft" style={{ padding: 12, display:'grid', gap: 8 }}>
+            <div style={{ display:'flex', justifyContent:'space-between', gap:8, alignItems:'center', flexWrap:'wrap' }}>
+              <div style={{ fontSize: 13, fontWeight: 800, color:'var(--text)' }}>Snapshot Scan</div>
+              <button className="btn-ghost" style={{ padding:'6px 10px' }} onClick={()=>{ setSnapshots([]); try{localStorage.removeItem('mandala_wifi_snaps');}catch{} }}>Hapus</button>
+            </div>
+            {snapshots.slice(0,8).map((s,idx)=>(
+              <div key={idx} style={{ display:'flex', justifyContent:'space-between', gap:8, fontSize:11.5, color:'var(--muted)', borderBottom:'1px solid var(--border-subtle)', paddingBottom:6 }}>
+                <span>{new Date(s.ts).toLocaleString()}</span>
+                <span style={{ color:'var(--text)' }}>{s.count} AP • {s.best} ({s.bestRssi} dBm)</span>
+              </div>
+            ))}
+          </div>
+        )}
+
         <div style={{ fontSize: 11, color: 'var(--muted)', lineHeight: 1.7 }}>
-          Fitur: scan AP, filter band/keamanan/RSSI, sort, grafik channel, rating channel, time graph riwayat RSSI, detail AP, estimasi jarak, vendor/OUI lookup, export CSV/JSON, copy/share. Pada Android, hasil SSID/BSSID lengkap bergantung pada izin Lokasi dan Wi‑Fi/GPS aktif.
+          Fitur: scan AP, filter band/keamanan/RSSI, sort, grafik channel, rating channel, time graph riwayat RSSI, detail AP, estimasi jarak, vendor/OUI lookup, export CSV/JSON, copy/share, snapshot scan. Pada Android, hasil SSID/BSSID lengkap bergantung pada izin Lokasi dan Wi‑Fi/GPS aktif.
         </div>
       </div>
     </SectionCard>
