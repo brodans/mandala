@@ -32,6 +32,10 @@ async function parseOvpn(name: string, config: string): Promise<VpnProfile> {
         server: String(r?.server || 'unknown'),
         port: Number(r?.port || 1194),
         proto: (String(r?.proto || 'udp').toLowerCase() === 'tcp' ? 'tcp' : 'udp'),
+        cipher: r?.cipher ? String(r.cipher) : undefined,
+        dev: r?.dev ? String(r.dev) : undefined,
+        remotes: Array.isArray(r?.remotes) ? r.remotes.map((x:any)=>String(x)) : undefined,
+        hasAuth: !!r?.has_auth,
         config,
         createdAt: Date.now(),
       };
@@ -275,6 +279,9 @@ export default function VpnTab() {
               </div>
               <div style={{ fontSize: 12, color: 'var(--muted)' }}>Server: <span style={{ color:'var(--text)', fontFamily:'ui-monospace,monospace' }}>{selected.server}:{selected.port}</span> • Proto: <b style={{ color:'var(--text)' }}>{selected.proto.toUpperCase()}</b></div>
               {selected.username && <div style={{ fontSize: 12, color: 'var(--muted)' }}>Username: <span style={{ color:'var(--text)' }}>{selected.username}</span></div>}
+              {selected.cipher && <div style={{ fontSize: 12, color: 'var(--muted)' }}>Cipher: <span style={{ color:'var(--text)' }}>{selected.cipher}</span>{selected.dev ? <span> • Dev: <span style={{ color:'var(--text)' }}>{selected.dev}</span></span> : null}</div>}
+              {selected.remotes && selected.remotes.length > 1 && <div style={{ fontSize: 12, color: 'var(--muted)' }}>Remotes: <span style={{ color:'var(--text)' }}>{selected.remotes.join(', ')}</span></div>}
+              {selected.hasAuth && <div style={{ fontSize: 11, color: 'var(--warn)' }}>Config membutuhkan auth-user-pass.</div>}
               {selected.config && <div style={{ fontSize: 11, color: 'var(--muted2)' }}>Config .ovpn tersimpan ({selected.config.length} chars)</div>}
               <div style={{ display:'flex', gap: 8, flexWrap:'wrap', marginTop: 4 }}>
                 <button className="btn-ghost" style={{ padding:'6px 10px', fontSize:11 }} onClick={async () => { try { await navigator.clipboard.writeText(`${selected.server}:${selected.port}/${selected.proto}`); pushLog('Info server disalin.'); } catch {} }}>Copy Server</button>

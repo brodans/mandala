@@ -203,6 +203,10 @@ export interface VpnProfile {
   username?: string;
   password?: string;
   config?: string; // raw ovpn/conf
+  cipher?: string;
+  dev?: string;
+  remotes?: string[];
+  hasAuth?: boolean;
   createdAt: number;
 }
 
