@@ -1,13 +1,14 @@
-import { Moon, Settings, Sun } from 'lucide-react';
+import { Moon, Search, Settings, Sun } from 'lucide-react';
 
 interface Props {
   amoled: boolean;
   onToggleTheme: () => void;
   onOpenDetail: () => void;
   onOpenSettings: () => void;
+  onOpenSearch: () => void;
 }
 
-export default function TopBar({ amoled, onToggleTheme, onOpenDetail, onOpenSettings }: Props) {
+export default function TopBar({ amoled, onToggleTheme, onOpenDetail, onOpenSettings, onOpenSearch }: Props) {
   return (
     <header
       style={{
@@ -84,6 +85,23 @@ export default function TopBar({ amoled, onToggleTheme, onOpenDetail, onOpenSett
         </button>
 
         <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexShrink: 0 }}>
+          <button
+            onClick={onOpenSearch}
+            style={{
+              width: 38,
+              height: 38,
+              borderRadius: 12,
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              color: 'var(--accent)',
+              background: 'color-mix(in srgb, var(--accent) 10%, transparent)',
+            }}
+            title="Cari Menu (Ctrl+K)"
+            aria-label="Cari Menu"
+          >
+            <Search size={18} />
+          </button>
           <button
             onClick={onOpenSettings}
             style={{

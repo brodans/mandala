@@ -11,6 +11,7 @@ import SettingsDialog from './components/SettingsDialog';
 import ToastContainer from './components/ToastContainer';
 import AppFooterNote from './components/AppFooterNote';
 import UiDialogHost from './components/UiDialogHost';
+import CommandPalette from './components/CommandPalette';
 import DashboardTab from './pages/DashboardTab';
 import ForceTab from './pages/ForceTab';
 import CallScreenTab from './pages/CallScreenTab';
@@ -34,6 +35,7 @@ export default function App() {
   const [showDetail, setShowDetail] = useState(false);
   const [detailSection, setDetailSection] = useState(0);
   const [showSettings, setShowSettings] = useState(false);
+  const [showSearch, setShowSearch] = useState(false);
   const { signal } = useSignalMonitor(tab === 'signal');
 
   // Support Android home screen widget deep-links (tab_to_open)
@@ -52,6 +54,22 @@ export default function App() {
     return () => window.removeEventListener('mandala-open-tab', onOpenTab);
   }, []);
 
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      const typing = !!target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable);
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setShowSearch((v) => !v);
+      } else if (e.key === '/' && !typing && !showSearch) {
+        e.preventDefault();
+        setShowSearch(true);
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [showSearch]);
+
   const openDetail = (section = 0) => {
     setDetailSection(section);
     setShowDetail(true);
@@ -66,6 +84,7 @@ export default function App() {
         onToggleTheme={toggle}
         onOpenDetail={() => openDetail(0)}
         onOpenSettings={() => setShowSettings(true)}
+        onOpenSearch={() => setShowSearch(true)}
       />
 
       <main style={{ flex: 1 }}>
@@ -93,6 +112,14 @@ export default function App() {
 
       {showDetail && <DetailDialog initialSection={detailSection} onClose={() => setShowDetail(false)} />}
       {showSettings && <SettingsDialog onClose={() => setShowSettings(false)} />}
+      <CommandPalette
+        open={showSearch}
+        onClose={() => setShowSearch(false)}
+        onSelectTab={setTab}
+        onOpenSettings={() => setShowSettings(true)}
+        amoled={amoled}
+        onToggleTheme={toggle}
+      />
     </div>
   );
 }
