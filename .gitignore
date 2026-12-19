@@ -54,3 +54,6 @@ temp/
 # Catatan: folder keystore/ sengaja tidak di-ignore karena dipakai sebagai
 # fallback signing di CI. Untuk produksi, gunakan GitHub Secrets dan jangan
 # publikasikan kredensial keystore.
+
+# Local scratch / unrelated local servers
+pairdrop-server/

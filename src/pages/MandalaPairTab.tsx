@@ -174,6 +174,12 @@ export default function MandalaPairTab() {
       files.forEach((file) => form.append('files', file, file.name));
       const response = await fetch(uploadUrl, { method: 'POST', body: form, signal: controller.signal });
       if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      const result = await response.json() as { ok?: boolean; stored?: boolean; message?: string };
+      if (!result.ok) throw new Error(result.message || 'Server menolak upload');
+      if (!result.stored) {
+        showToast('Upload diterima server, tetapi file belum disimpan/dikirim ke perangkat penerima.', 'info');
+        return;
+      }
       showToast(`${files.length} file berhasil dikirim.`, 'success');
       setFiles([]);
     } catch (error) {
