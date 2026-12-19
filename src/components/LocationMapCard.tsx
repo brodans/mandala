@@ -231,6 +231,8 @@ export default function LocationMapCard() {
   const [realisticMode, setRealisticMode] = useState(false);
   const [pauseAtWaypointSec, setPauseAtWaypointSec] = useState(2);
   const pauseUntilRef = useRef<number>(0);
+  const waypointsRef = useRef<Waypoint[]>([]);
+  const lastPauseIdxRef = useRef<number>(-1);
 
   const DEMO_ROUTES: { name: string; waypoints: Waypoint[] }[] = [
     { name: 'Jakarta - Monas Loop', waypoints: [
@@ -263,6 +265,7 @@ export default function LocationMapCard() {
 
   useEffect(() => { followRef.current = follow; }, [follow]);
   useEffect(() => { speedRef.current = speedKmh; }, [speedKmh]);
+  useEffect(() => { waypointsRef.current = waypoints; }, [waypoints]);
 
   useEffect(() => {
     try { localStorage.setItem(LS_KEY, JSON.stringify({ waypoints })); } catch {}
@@ -501,15 +504,19 @@ export default function LocationMapCard() {
           remaining -= distOnSeg;
           seg += 1;
           prog = 0;
-          // Pause briefly at segment/waypoint boundaries in realistic mode
+          // Pause briefly near actual user waypoints in realistic mode (not every geometry segment)
           if (realisticMode && pauseAtWaypointSec > 0 && seg < routePoints.length - 1) {
-            segRef.current = seg;
-            segProgressRef.current = 0;
-            pauseUntilRef.current = ts + pauseAtWaypointSec * 1000;
             const pausePt = routePoints[seg];
-            pushPoint(pausePt, 8, 0);
-            rafRef.current = requestAnimationFrame(step);
-            return;
+            const wpIdx = waypointsRef.current.findIndex((w, wi) => wi > 0 && wi < waypointsRef.current.length - 1 && haversine(w, pausePt) < 30);
+            if (wpIdx !== -1 && wpIdx !== lastPauseIdxRef.current) {
+              lastPauseIdxRef.current = wpIdx;
+              segRef.current = seg;
+              segProgressRef.current = 0;
+              pauseUntilRef.current = ts + pauseAtWaypointSec * 1000;
+              pushPoint(pausePt, 8, 0);
+              rafRef.current = requestAnimationFrame(step);
+              return;
+            }
           }
         }
       }
@@ -520,6 +527,7 @@ export default function LocationMapCard() {
         if (loop && routePoints.length > 1) {
           segRef.current = 0;
           segProgressRef.current = 0;
+          lastPauseIdxRef.current = -1;
           lastTsRef.current = ts;
           rafRef.current = requestAnimationFrame(step);
         } else {
@@ -567,6 +575,7 @@ export default function LocationMapCard() {
     segProgressRef.current = 0;
     lastTsRef.current = null;
     pauseUntilRef.current = 0;
+    lastPauseIdxRef.current = -1;
     const start = routePoints[0] || waypoints[0] || DEFAULT_CENTER;
     setPos(start);
     setTrail([start]);
