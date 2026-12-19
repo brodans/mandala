@@ -228,6 +228,9 @@ export default function LocationMapCard() {
   const [routeName, setRouteName] = useState('');
   const [selectedSavedRoute, setSelectedSavedRoute] = useState('');
   const [notice, setNotice] = useState<string | null>(null);
+  const [realisticMode, setRealisticMode] = useState(false);
+  const [pauseAtWaypointSec, setPauseAtWaypointSec] = useState(2);
+  const pauseUntilRef = useRef<number>(0);
 
   const DEMO_ROUTES: { name: string; waypoints: Waypoint[] }[] = [
     { name: 'Jakarta - Monas Loop', waypoints: [
@@ -474,7 +477,14 @@ export default function LocationMapCard() {
       const dt = Math.min((ts - lastTsRef.current) / 1000, 0.1);
       lastTsRef.current = ts;
 
-      const currentSpeed = Math.max(1, speedRef.current);
+      if (pauseUntilRef.current && ts < pauseUntilRef.current) {
+        rafRef.current = requestAnimationFrame(step);
+        return;
+      }
+      pauseUntilRef.current = 0;
+
+      const baseSpeed = Math.max(1, speedRef.current);
+      const currentSpeed = realisticMode ? Math.max(1, baseSpeed * (0.82 + ((Math.sin(ts / 1800) + 1) / 2) * 0.36)) : baseSpeed;
       let remaining = (currentSpeed / 3.6) * dt;
       let seg = segRef.current;
       let prog = segProgressRef.current;
@@ -491,6 +501,16 @@ export default function LocationMapCard() {
           remaining -= distOnSeg;
           seg += 1;
           prog = 0;
+          // Pause briefly at segment/waypoint boundaries in realistic mode
+          if (realisticMode && pauseAtWaypointSec > 0 && seg < routePoints.length - 1) {
+            segRef.current = seg;
+            segProgressRef.current = 0;
+            pauseUntilRef.current = ts + pauseAtWaypointSec * 1000;
+            const pausePt = routePoints[seg];
+            pushPoint(pausePt, 8, 0);
+            rafRef.current = requestAnimationFrame(step);
+            return;
+          }
         }
       }
 
@@ -522,7 +542,7 @@ export default function LocationMapCard() {
     lastTsRef.current = null;
     rafRef.current = requestAnimationFrame(step);
     return () => { if (rafRef.current) cancelAnimationFrame(rafRef.current); rafRef.current = null; };
-  }, [mode, running, routePoints, loop, nativeActive]);
+  }, [mode, running, routePoints, loop, nativeActive, realisticMode, pauseAtWaypointSec]);
 
   // Real GPS mode
   useEffect(() => {
@@ -545,6 +565,7 @@ export default function LocationMapCard() {
     segRef.current = 0;
     segProgressRef.current = 0;
     lastTsRef.current = null;
+    pauseUntilRef.current = 0;
     const start = routePoints[0] || waypoints[0] || DEFAULT_CENTER;
     setPos(start);
     setTrail([start]);
@@ -565,6 +586,7 @@ export default function LocationMapCard() {
 
   const stopAll = () => {
     setRunning(false);
+    pauseUntilRef.current = 0;
     if (isNativeAndroid() && nativeActive) {
       stopMockLocationNative();
       setNativeActive(false);
@@ -1026,6 +1048,19 @@ export default function LocationMapCard() {
             </div>
           </div>
           <input type="range" min={1} max={140} value={speedKmh} onChange={(e) => setSpeedKmh(Number(e.target.value))} style={{ width: '100%' }} />
+
+          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 10, alignItems: 'center' }}>
+            <button className="btn-ghost" onClick={() => setRealisticMode(v => !v)} style={{ padding: '7px 10px', fontSize: 11, color: realisticMode ? 'var(--accent)' : undefined, borderColor: realisticMode ? 'var(--accent)' : undefined }}>
+              Mode Realistis {realisticMode ? 'ON' : 'OFF'}
+            </button>
+            {realisticMode && (
+              <label style={{ display: 'inline-flex', alignItems: 'center', gap: 8, fontSize: 11, color: 'var(--muted)' }}>
+                Jeda waypoint (detik)
+                <input className="input" type="number" min={0} max={30} value={pauseAtWaypointSec} onChange={(e) => setPauseAtWaypointSec(Math.max(0, Math.min(30, Number(e.target.value || 0))))} style={{ width: 84, padding: '7px 8px' }} />
+              </label>
+            )}
+            <span style={{ fontSize: 10.5, color: 'var(--muted2)' }}>Variasi kecepatan otomatis + jeda di titik rute.</span>
+          </div>
 
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 10 }}>
             <button className="btn-ghost" onClick={reverseRoute} style={{ padding: '6px 10px', fontSize: 11 }}><Repeat size={12} /> Balik Rute</button>
