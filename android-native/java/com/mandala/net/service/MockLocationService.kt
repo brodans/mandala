@@ -70,6 +70,7 @@ class MockLocationService : Service() {
                 MockLocationState.bearing = brg
                 // single-point update: clear route to hold position
                 route = emptyList()
+                ensureRunning()
                 publishLocation(lat, lng, spd, brg)
                 updateNotification("Mock aktif: ${fmt(lat)}, ${fmt(lng)}")
                 return START_STICKY
@@ -79,14 +80,18 @@ class MockLocationService : Service() {
                 val spd = intent?.getDoubleExtra(EXTRA_SPEED, MockLocationState.speedKmh) ?: MockLocationState.speedKmh
                 val loop = intent?.getBooleanExtra(EXTRA_LOOP, true) ?: true
                 if (!routeJson.isNullOrBlank()) {
-                    route = parseRoute(routeJson)
+                    val newRoute = parseRoute(routeJson)
+                    val sameRoute = route.isNotEmpty() && newRoute.size == route.size && newRoute.first() == route.first() && newRoute.last() == route.last()
+                    route = newRoute
                     MockLocationState.speedKmh = spd
                     loopRoute = loop
-                    segIndex = 0
-                    segProgress = 0.0
-                    if (route.isNotEmpty()) {
-                        MockLocationState.latitude = route[0].first
-                        MockLocationState.longitude = route[0].second
+                    if (!sameRoute) {
+                        segIndex = 0
+                        segProgress = 0.0
+                        if (route.isNotEmpty()) {
+                            MockLocationState.latitude = route[0].first
+                            MockLocationState.longitude = route[0].second
+                        }
                     }
                 }
                 ensureRunning()
@@ -99,7 +104,8 @@ class MockLocationService : Service() {
                 MockLocationState.latitude = lat
                 MockLocationState.longitude = lng
                 MockLocationState.speedKmh = spd
-                route = emptyList()
+                // Preserve existing route on restarts/re-delivery; only clear when explicitly starting fresh.
+                if (!MockLocationState.isRunning) route = emptyList()
                 ensureRunning()
                 return START_STICKY
             }
@@ -233,6 +239,7 @@ class MockLocationService : Service() {
                     loc.speedAccuracyMetersPerSecond = 0.5f
                 }
                 try { Location::class.java.getDeclaredField("mIsFromMockProvider").apply { isAccessible = true; setBoolean(loc, true) } } catch (_: Exception) {}
+                try { if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) loc.isMock = true } catch (_: Exception) {}
                 lm.setTestProviderLocation(provider, loc)
             } catch (e: Exception) {
                 // provider may not exist; ignore
@@ -352,8 +359,47 @@ class MockLocationService : Service() {
         wakeLock = null
     }
 
+    override fun onTaskRemoved(rootIntent: Intent?) {
+        // Keep mock location running when the app is swiped away from recents.
+        try {
+            val restart = Intent(applicationContext, MockLocationService::class.java).apply {
+                action = ACTION_START
+                putExtra(EXTRA_LAT, MockLocationState.latitude)
+                putExtra(EXTRA_LNG, MockLocationState.longitude)
+                putExtra(EXTRA_SPEED, MockLocationState.speedKmh)
+                putExtra(EXTRA_BEARING, MockLocationState.bearing)
+            }
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                applicationContext.startForegroundService(restart)
+            } else {
+                applicationContext.startService(restart)
+            }
+        } catch (_: Exception) {}
+        super.onTaskRemoved(rootIntent)
+    }
+
     override fun onDestroy() {
-        stopMock()
+        // Only fully stop when explicitly stopped (isRunning already false) or system destroys.
+        // If still marked running, try to keep state; stopMock() handles cleanup.
+        val shouldStop = !MockLocationState.isRunning
+        if (shouldStop) {
+            try { scheduler?.shutdownNow() } catch (_: Exception) {}
+            scheduler = null
+            disableProviders()
+            releaseWakeLock()
+        } else {
+            // unexpected destroy while running - attempt restart via alarm-like restart intent
+            try {
+                val restart = Intent(applicationContext, MockLocationService::class.java).apply {
+                    action = ACTION_START
+                    putExtra(EXTRA_LAT, MockLocationState.latitude)
+                    putExtra(EXTRA_LNG, MockLocationState.longitude)
+                    putExtra(EXTRA_SPEED, MockLocationState.speedKmh)
+                    putExtra(EXTRA_BEARING, MockLocationState.bearing)
+                }
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) applicationContext.startForegroundService(restart) else applicationContext.startService(restart)
+            } catch (_: Exception) {}
+        }
         super.onDestroy()
     }
 

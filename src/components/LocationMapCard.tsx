@@ -475,8 +475,10 @@ export default function LocationMapCard() {
     if (followRef.current) mapRef.current?.easeTo({ center: [p.lng, p.lat], duration: 400 });
     setTrail([...trailRef.current]);
 
+    // When native mock is active with a route, the native service owns movement.
+    // Pushing updateMockLocation from JS would clear the native route.
     const now = Date.now();
-    if (nativeActive && now - nativePushRef.current > 800) {
+    if (nativeActive && now - nativePushRef.current > 800 && routePoints.length < 2) {
       nativePushRef.current = now;
       updateMockLocationNative(p.lat, p.lng, spdKmh ?? speedKmh, hdg);
     }
@@ -484,9 +486,10 @@ export default function LocationMapCard() {
 
   const [speedDisplay, setSpeedKmhDisplay] = useState(0);
 
-  // Mock movement along routePoints
+  // Mock movement along routePoints (web preview only). When native mock is active,
+  // the Android foreground service moves in background and JS polls its position.
   useEffect(() => {
-    if (mode !== 'mock' || !running || routePoints.length < 2) return;
+    if (mode !== 'mock' || !running || routePoints.length < 2 || nativeActive) return;
     const step = (ts: number) => {
       if (lastTsRef.current == null) lastTsRef.current = ts;
       const dt = Math.min((ts - lastTsRef.current) / 1000, 0.1);
@@ -924,7 +927,7 @@ export default function LocationMapCard() {
     }
   }, [nativeActive, routePoints, speedKmh, loop]);
 
-  // Poll native status (Android)
+  // Poll native status (Android) and mirror native position to map when active.
   useEffect(() => {
     if (!isNativeAndroid()) return;
     const read = () => {
@@ -932,9 +935,31 @@ export default function LocationMapCard() {
       if (!st) return;
       setNativeActive(!!st.isRunning);
       setNativeError(st.error || null);
+      if (st.isRunning && typeof st.lat === 'number' && typeof st.lng === 'number') {
+        const p = { lat: st.lat, lng: st.lng };
+        const hdg = typeof st.bearing === 'number' ? st.bearing : headingRef.current;
+        headingRef.current = hdg;
+        setHeading(hdg);
+        setPos(p);
+        lastPosRef.current = p;
+        if (typeof st.speedKmh === 'number') setSpeedKmhDisplay(st.speedKmh);
+        const marker = markerRef.current;
+        if (marker) {
+          marker.setLngLat([p.lng, p.lat]);
+          const inner = marker.getElement().querySelector('div') as HTMLDivElement | null;
+          if (inner) inner.style.transform = `rotate(${hdg}deg)`;
+          const svg = marker.getElement().querySelector('svg') as SVGElement | null;
+          if (svg) svg.setAttribute('fill', '#22c55e');
+        }
+        const nextTrail = [...trailRef.current, p];
+        trailRef.current = nextTrail.length > 800 ? nextTrail.slice(-800) : nextTrail;
+        setSourceData('trail', lineFromPts(trailRef.current));
+        if (followRef.current) mapRef.current?.easeTo({ center: [p.lng, p.lat], duration: 350 });
+        setTrail([...trailRef.current]);
+      }
     };
     read();
-    const t = window.setInterval(read, 2000);
+    const t = window.setInterval(read, 1000);
     return () => window.clearInterval(t);
   }, []);
 

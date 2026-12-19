@@ -969,7 +969,7 @@ class MandalaBridge(private val activity: Activity) {
             val intent = Intent(activity, com.mandala.net.service.MockLocationService::class.java).apply {
                 action = com.mandala.net.service.MockLocationService.ACTION_STOP
             }
-            activity.startService(intent)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) activity.startForegroundService(intent) else activity.startService(intent)
         } catch (_: Exception) {}
     } }
 
@@ -983,7 +983,7 @@ class MandalaBridge(private val activity: Activity) {
                 putExtra(com.mandala.net.service.MockLocationService.EXTRA_SPEED, speedKmh)
                 putExtra(com.mandala.net.service.MockLocationService.EXTRA_BEARING, bearing.toFloat())
             }
-            activity.startService(intent)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) activity.startForegroundService(intent) else activity.startService(intent)
         } catch (_: Exception) {}
     } }
 
