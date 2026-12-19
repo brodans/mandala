@@ -216,6 +216,7 @@ async fn mandala_pair_start(app: tauri::AppHandle, port: Option<u16>) -> Result<
     tokio::spawn(async move {
         let _ = app_handle.emit("mandala-pair-status", serde_json::json!({"running": true, "port": actual_port, "clients": 0}));
         let app = Router::new()
+            .route("/", get(native_pair_index))
             .route("/health", get(|| async { Json(serde_json::json!({"ok": true})) }))
             .route("/info", get(native_pair_info))
             .route("/config", get(native_pair_config))
@@ -273,6 +274,86 @@ async fn native_pair_metrics() -> impl IntoResponse {
         .and_then(|guard| guard.as_ref().map(|runtime| (true, runtime.clients.load(std::sync::atomic::Ordering::Relaxed), runtime.max_clients, runtime.port)))
         .unwrap_or((false, 0, 64, 0));
     Json(serde_json::json!({ "running": running, "clients": clients, "maxClients": max_clients, "port": port }))
+}
+
+async fn native_pair_index() -> axum::response::Html<&'static str> {
+    axum::response::Html(r###"<!doctype html>
+<html lang="id"><head><meta charset="utf-8"/><meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>Mandala Pair</title>
+<style>
+:root{color-scheme:dark;--bg:#08111f;--card:#101b2d;--muted:#93a4bd;--text:#e8eef8;--accent:#53d6c2;--line:#1f2f45;--bad:#ff7a7a;--good:#62d48f}
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:linear-gradient(180deg,#07101d,#0b1626);color:var(--text);min-height:100vh;padding:16px}
+.wrap{max-width:860px;margin:0 auto;display:grid;gap:14px}.card{background:rgba(16,27,45,.94);border:1px solid var(--line);border-radius:18px;padding:16px}
+h1{margin:0;font-size:22px}p{margin:0;color:var(--muted);line-height:1.55}.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.pill{display:inline-flex;gap:8px;align-items:center;padding:7px 10px;border-radius:999px;border:1px solid var(--line);background:#0b1524;font-size:12px;color:var(--muted)}
+.dot{width:8px;height:8px;border-radius:999px;background:var(--bad)}.dot.ok{background:var(--good)}
+input,button,textarea{font:inherit}textarea,input[type=text]{width:100%;background:#091321;color:var(--text);border:1px solid var(--line);border-radius:12px;padding:12px 13px;min-width:0}
+textarea{min-height:96px;resize:vertical}button{border:0;border-radius:12px;padding:11px 14px;font-weight:700;cursor:pointer}
+.primary{background:linear-gradient(135deg,#1aa786,#4fd4c2);color:#04251f}.ghost{background:#122038;color:var(--text);border:1px solid var(--line)}
+.log{display:grid;gap:10px;max-height:45vh;overflow:auto}.msg{padding:12px;border-radius:14px;border:1px solid var(--line);background:#0b1524}
+.meta{font-size:11px;color:var(--muted);margin-bottom:6px}.body{white-space:pre-wrap;word-break:break-word;font-size:14px;line-height:1.55}
+a{color:var(--accent)}.file{display:flex;justify-content:space-between;gap:10px;align-items:center;flex-wrap:wrap}
+small{color:var(--muted)}
+</style></head><body><div class="wrap">
+  <div class="card" style="display:grid;gap:10px">
+    <div class="row" style="justify-content:space-between"><div><h1>Mandala Pair</h1><p>Kirim teks/file antar perangkat di jaringan lokal (relay WebSocket mandiri).</p></div><div class="pill"><span id="dot" class="dot"></span><span id="status">Menghubungkan...</span></div></div>
+    <small id="hint">Buka halaman ini di perangkat lain yang terhubung ke jaringan yang sama.</small>
+  </div>
+  <div class="card" style="display:grid;gap:10px">
+    <label style="font-size:12px;color:var(--muted);font-weight:700">Pesan Teks</label>
+    <textarea id="text" placeholder="Tulis pesan..."></textarea>
+    <div class="row"><button class="primary" id="sendText">Kirim Teks</button><button class="ghost" id="clear">Bersihkan Log</button></div>
+  </div>
+  <div class="card" style="display:grid;gap:10px">
+    <label style="font-size:12px;color:var(--muted);font-weight:700">Kirim File (kecil/sedang, via relay)</label>
+    <input id="file" type="file" multiple />
+    <div class="row"><button class="primary" id="sendFile">Kirim File</button><small id="fileInfo">Maks 900 KB per chunk relay.</small></div>
+  </div>
+  <div class="card" style="display:grid;gap:10px">
+    <div class="row" style="justify-content:space-between"><strong style="font-size:14px">Aktivitas</strong><small id="count">0 item</small></div>
+    <div id="log" class="log"></div>
+  </div>
+</div>
+<script>
+const logEl=document.getElementById('log'); const statusEl=document.getElementById('status'); const dot=document.getElementById('dot'); const countEl=document.getElementById('count');
+let ws, items=0;
+function add(meta, body, html){ items++; countEl.textContent=items+' item'; const d=document.createElement('div'); d.className='msg'; const m=document.createElement('div'); m.className='meta'; m.textContent=meta; const b=document.createElement('div'); b.className='body'; if(html) b.innerHTML=html; else b.textContent=body; d.append(m,b); logEl.prepend(d); }
+function setStatus(ok, text){ statusEl.textContent=text; dot.className='dot'+(ok?' ok':''); }
+function connect(){ const proto=location.protocol==='https:'?'wss':'ws'; ws=new WebSocket(proto+'://'+location.host+'/ws'); setStatus(false,'Menghubungkan...');
+  ws.onopen=()=>setStatus(true,'Terhubung');
+  ws.onclose=()=>{ setStatus(false,'Terputus - reconnect...'); setTimeout(connect,1500); };
+  ws.onerror=()=>setStatus(false,'Error koneksi');
+  ws.onmessage=async (ev)=>{
+    if(typeof ev.data==='string'){
+      try{ const msg=JSON.parse(ev.data); if(msg.type==='text'){ add('Pesan masuk • '+new Date().toLocaleTimeString(), msg.text||''); return; }
+        if(msg.type==='file-meta'){ window.__pendingFile=msg; add('File masuk', 'Menerima '+(msg.name||'file')+' ('+Math.round((msg.size||0)/1024)+' KB)...'); return; }
+        if(msg.type==='mandala-pair-ready'){ add('Sistem', 'Terhubung ke server Mandala Pair. ID: '+(msg.clientId||'-')); return; }
+        if(msg.type==='mandala-pair-busy'){ add('Sistem', 'Server penuh. Coba lagi nanti.'); return; }
+      }catch(_){ }
+      add('Pesan masuk • '+new Date().toLocaleTimeString(), String(ev.data));
+    } else {
+      const blob = ev.data instanceof Blob ? ev.data : new Blob([ev.data]);
+      const meta = window.__pendingFile || {name:'file.bin', mime:'application/octet-stream'};
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a'); a.href=url; a.download=meta.name||'file.bin'; a.textContent='Download '+(meta.name||'file.bin');
+      add('File diterima • '+new Date().toLocaleTimeString(), '', ''); 
+      const wrap=document.createElement('div'); wrap.className='file'; const left=document.createElement('div'); left.textContent=(meta.name||'file.bin')+' • '+Math.round(blob.size/1024)+' KB'; wrap.append(left,a); logEl.firstChild?.querySelector('.body')?.appendChild(wrap);
+      window.__pendingFile=null;
+    }
+  };
+}
+connect();
+document.getElementById('sendText').onclick=()=>{ const t=document.getElementById('text').value.trim(); if(!t) return; if(!ws||ws.readyState!==1){ add('Sistem','Belum terhubung.'); return; } ws.send(JSON.stringify({type:'text',text:t,ts:Date.now()})); add('Terkirim • '+new Date().toLocaleTimeString(), t); document.getElementById('text').value=''; };
+document.getElementById('clear').onclick=()=>{ logEl.innerHTML=''; items=0; countEl.textContent='0 item'; };
+document.getElementById('sendFile').onclick=async()=>{ const inp=document.getElementById('file'); const files=Array.from(inp.files||[]); if(!files.length) return; if(!ws||ws.readyState!==1){ add('Sistem','Belum terhubung.'); return; }
+  for(const f of files){ if(f.size > 900*1024){ add('Sistem','File terlalu besar untuk relay WS: '+f.name+' ('+Math.round(f.size/1024)+' KB). Gunakan file <= 900 KB atau server PairDrop penuh.'); continue; }
+    ws.send(JSON.stringify({type:'file-meta',name:f.name,size:f.size,mime:f.type||'application/octet-stream',ts:Date.now()}));
+    const buf = await f.arrayBuffer(); ws.send(buf);
+    add('File terkirim • '+new Date().toLocaleTimeString(), f.name+' ('+Math.round(f.size/1024)+' KB)');
+  }
+  inp.value='';
+};
+</script></body></html>\"###)
 }
 
 async fn native_pair_info() -> impl IntoResponse {
