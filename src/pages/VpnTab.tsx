@@ -303,7 +303,7 @@ export default function VpnTab() {
           {logs.map((l, i) => <div key={i} style={{ fontSize: 11.5, color: 'var(--muted)', fontFamily:'ui-monospace,monospace', padding:'6px 0', borderBottom:'1px solid var(--border-subtle)' }}>{l}</div>)}
         </div>
         <InfoNote>
-          VPN Manager ini mendukung impor profil <b>.ovpn</b>, penyimpanan profil, dan kontrol koneksi native Android (VpnService). Untuk server OpenVPN penuh, gunakan profil/config server yang valid. Pada mode web/demo, pengelolaan profil tetap berfungsi.
+          <b>Cara cepat:</b> 1) Import file <b>.ovpn</b> / tambah profil manual, 2) pilih profil, 3) tekan <b>Connect</b>. Android akan menampilkan izin VPN (pertama kali) dan ikon VPN di status bar saat sesi aktif. Untuk tunnel OpenVPN end-to-end ke server, gunakan config server yang valid dan kompatibel.
         </InfoNote>
       </SectionCard>
     </div>

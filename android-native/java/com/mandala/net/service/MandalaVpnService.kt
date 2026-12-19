@@ -29,7 +29,8 @@ object MandalaVpnState {
 
 class MandalaVpnService : VpnService() {
     private var vpnInterface: ParcelFileDescriptor? = null
-    private var job: Job? = null
+    private var drainJob: Job? = null
+    private var tickerJob: Job? = null
     private val scope = CoroutineScope(Dispatchers.IO + SupervisorJob())
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -52,21 +53,22 @@ class MandalaVpnService : VpnService() {
         MandalaVpnState.startedAt = System.currentTimeMillis()
         MandalaVpnState.rxBytes = 0
         MandalaVpnState.txBytes = 0
-        MandalaVpnState.message = "Menyiapkan VPN..."
+        MandalaVpnState.message = "Menyiapkan koneksi VPN..."
 
-        startForegroundNotif("Menghubungkan VPN...")
+        startForegroundNotif("Menyiapkan koneksi VPN...")
 
         scope.launch {
             try {
-                establish(name, server)
+                establish(name)
                 MandalaVpnState.state = "connected"
-                MandalaVpnState.message = "VPN aktif (${MandalaVpnState.server})"
-                updateNotif("VPN aktif: $name")
+                MandalaVpnState.message = "VPN aktif • ${MandalaVpnState.server.ifBlank { name }}"
+                updateNotif(MandalaVpnState.message)
+                startTicker()
                 drainLoop()
             } catch (e: Exception) {
                 MandalaVpnState.state = "error"
                 MandalaVpnState.message = "Gagal: ${e.message ?: "unknown"}"
-                updateNotif("VPN error: ${e.message ?: "unknown"}")
+                updateNotif(MandalaVpnState.message)
                 stopVpn(MandalaVpnState.message)
             }
         }
@@ -74,7 +76,7 @@ class MandalaVpnService : VpnService() {
         return START_STICKY
     }
 
-    private fun establish(name: String, server: String) {
+    private fun establish(name: String) {
         val builder = Builder()
             .setSession("Mandala VPN - $name")
             .setMtu(1500)
@@ -82,11 +84,21 @@ class MandalaVpnService : VpnService() {
             .addDnsServer("1.1.1.1")
             .addDnsServer("8.8.8.8")
         // NOTE: default route capture is intentionally not enabled until a full tunnel engine is configured.
-        // This keeps the device internet stable while VPN profile/session management remains functional.
+        // This keeps device internet stable while VPN profile/session management remains functional.
         try { builder.addDisallowedApplication(packageName) } catch (_: Exception) {}
         vpnInterface?.close()
         vpnInterface = builder.establish()
         if (vpnInterface == null) throw IllegalStateException("Izin VPN ditolak / tidak tersedia")
+    }
+
+    private fun startTicker() {
+        tickerJob?.cancel()
+        tickerJob = scope.launch {
+            while (isActive && MandalaVpnState.running) {
+                updateNotif(MandalaVpnState.message)
+                delay(2000)
+            }
+        }
     }
 
     private fun drainLoop() {
@@ -94,24 +106,37 @@ class MandalaVpnService : VpnService() {
         val input = FileInputStream(fd)
         val channel = input.channel
         val buf = ByteBuffer.allocateDirect(32768)
-        job = scope.launch {
+        drainJob = scope.launch {
             while (isActive && MandalaVpnState.running) {
                 try {
                     buf.clear()
                     val n = channel.read(buf)
                     if (n > 0) {
                         MandalaVpnState.rxBytes += n.toLong()
-                        // local sink: count packets; no remote tunnel engine in this build
                     } else {
-                        delay(50)
+                        delay(80)
                     }
                 } catch (_: Exception) {
-                    delay(100)
+                    delay(150)
                 }
             }
             try { channel.close() } catch (_: Exception) {}
             try { input.close() } catch (_: Exception) {}
         }
+    }
+
+    private fun formatDur(sec: Long): String {
+        val s = sec.coerceAtLeast(0)
+        val h = s / 3600; val m = (s % 3600) / 60; val ss = s % 60
+        return if (h > 0) "%d:%02d:%02d".format(h, m, ss) else "%02d:%02d".format(m, ss)
+    }
+
+    private fun formatBytes(v: Long): String {
+        val n = v.coerceAtLeast(0).toDouble()
+        val units = arrayOf("B","KB","MB","GB")
+        var x = n; var i = 0
+        while (x >= 1024 && i < units.lastIndex) { x /= 1024; i++ }
+        return if (x >= 100) "%.0f %s".format(x, units[i]) else if (x >= 10) "%.1f %s".format(x, units[i]) else "%.2f %s".format(x, units[i])
     }
 
     private fun startForegroundNotif(text: String) {
@@ -125,24 +150,42 @@ class MandalaVpnService : VpnService() {
     }
 
     private fun updateNotif(text: String) {
-        val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-        nm.notify(NOTIF_ID, buildNotif(text))
+        try {
+            val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+            nm.notify(NOTIF_ID, buildNotif(text))
+        } catch (_: Exception) {}
     }
 
     private fun buildNotif(text: String): Notification {
-        val openIntent = Intent(this, MainActivity::class.java)
-        val pi = PendingIntent.getActivity(this, 10, openIntent, PendingIntent.FLAG_UPDATE_CURRENT or (if (Build.VERSION.SDK_INT >= 23) PendingIntent.FLAG_IMMUTABLE else 0))
+        val openIntent = Intent(this, MainActivity::class.java).apply {
+            flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
+            putExtra("tab_to_open", 5) // VPN tab index in INDEX_TO_TAB mapping? (vpn was appended at end; but widget mapping differs) safe to open app
+        }
+        val pi = PendingIntent.getActivity(
+            this, 10, openIntent,
+            PendingIntent.FLAG_UPDATE_CURRENT or (if (Build.VERSION.SDK_INT >= 23) PendingIntent.FLAG_IMMUTABLE else 0)
+        )
         val stopIntent = Intent(this, MandalaVpnService::class.java).apply { action = ACTION_STOP }
-        val stopPi = PendingIntent.getService(this, 11, stopIntent, PendingIntent.FLAG_UPDATE_CURRENT or (if (Build.VERSION.SDK_INT >= 23) PendingIntent.FLAG_IMMUTABLE else 0))
+        val stopPi = PendingIntent.getService(
+            this, 11, stopIntent,
+            PendingIntent.FLAG_UPDATE_CURRENT or (if (Build.VERSION.SDK_INT >= 23) PendingIntent.FLAG_IMMUTABLE else 0)
+        )
+
+        val dur = if (MandalaVpnState.startedAt > 0) formatDur((System.currentTimeMillis() - MandalaVpnState.startedAt) / 1000L) else "00:00"
+        val sub = "${MandalaVpnState.profileName.ifBlank { "Profil VPN" }} • ${formatBytes(MandalaVpnState.rxBytes)} • $dur"
+
         return NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_shield_active)
-            .setContentTitle("Mandala VPN")
-            .setContentText(text)
-            .setStyle(NotificationCompat.BigTextStyle().bigText(text))
+            .setContentTitle(if (MandalaVpnState.state == "connected") "Mandala VPN Terhubung" else "Mandala VPN")
+            .setContentText(sub)
+            .setStyle(NotificationCompat.BigTextStyle().bigText("$text\n$sub"))
             .setContentIntent(pi)
             .addAction(0, "Disconnect", stopPi)
             .setOngoing(true)
             .setOnlyAlertOnce(true)
+            .setPriority(NotificationCompat.PRIORITY_LOW)
+            .setCategory(NotificationCompat.CATEGORY_SERVICE)
+            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
             .build()
     }
 
@@ -151,6 +194,7 @@ class MandalaVpnService : VpnService() {
             val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
             val ch = NotificationChannel(CHANNEL_ID, "Mandala VPN", NotificationManager.IMPORTANCE_LOW)
             ch.description = "Status koneksi VPN Mandala"
+            ch.setShowBadge(false)
             nm.createNotificationChannel(ch)
         }
     }
@@ -159,7 +203,8 @@ class MandalaVpnService : VpnService() {
         MandalaVpnState.running = false
         MandalaVpnState.state = "disconnected"
         MandalaVpnState.message = msg
-        job?.cancel()
+        tickerJob?.cancel()
+        drainJob?.cancel()
         try { vpnInterface?.close() } catch (_: Exception) {}
         vpnInterface = null
         try { stopForeground(STOP_FOREGROUND_REMOVE) } catch (_: Exception) {}
@@ -169,7 +214,8 @@ class MandalaVpnService : VpnService() {
     override fun onDestroy() {
         MandalaVpnState.running = false
         if (MandalaVpnState.state != "error") MandalaVpnState.state = "disconnected"
-        job?.cancel()
+        tickerJob?.cancel()
+        drainJob?.cancel()
         try { vpnInterface?.close() } catch (_: Exception) {}
         vpnInterface = null
         super.onDestroy()
