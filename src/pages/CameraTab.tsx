@@ -25,6 +25,37 @@ type WmConfig = {
 };
 
 const KEY = 'mandala_camera_wm_v1';
+const PRESET_KEY = 'mandala_camera_presets_v1';
+
+type WmPreset = { id: string; name: string; cfg: WmConfig };
+
+function loadPresets(): WmPreset[] {
+  try {
+    const raw = localStorage.getItem(PRESET_KEY);
+    if (!raw) return [];
+    const arr = JSON.parse(raw);
+    return Array.isArray(arr) ? arr : [];
+  } catch { return []; }
+}
+
+function savePresets(list: WmPreset[]) {
+  try { localStorage.setItem(PRESET_KEY, JSON.stringify(list.slice(0, 30))); } catch {}
+}
+
+async function shrinkDataUrl(dataUrl: string, maxSize = 256): Promise<string> {
+  try {
+    const img = await loadImage(dataUrl);
+    const scale = Math.min(1, maxSize / Math.max(img.width || maxSize, img.height || maxSize));
+    const w = Math.max(1, Math.round((img.width || maxSize) * scale));
+    const h = Math.max(1, Math.round((img.height || maxSize) * scale));
+    const canvas = document.createElement('canvas');
+    canvas.width = w; canvas.height = h;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return dataUrl;
+    ctx.drawImage(img, 0, 0, w, h);
+    return canvas.toDataURL('image/png');
+  } catch { return dataUrl; }
+}
 const defaultConfig: WmConfig = {
   title: 'MANDALA MAPS',
   subtitleLabel: 'Petugas',
@@ -94,6 +125,8 @@ export default function CameraTab() {
   const [captured, setCaptured] = useState<string>('');
   const [cfg, setCfg] = useState<WmConfig>(loadConfig);
   const [busyGeo, setBusyGeo] = useState(false);
+  const [presets, setPresets] = useState<WmPreset[]>(loadPresets);
+  const [presetName, setPresetName] = useState('');
 
   useEffect(() => { saveConfig(cfg); }, [cfg]);
 
@@ -319,7 +352,28 @@ export default function CameraTab() {
       r.onerror = () => reject(new Error('Gagal membaca file'));
       r.readAsDataURL(file);
     });
-    setCfg(c => ({ ...c, logoDataUrl: data }));
+    const small = await shrinkDataUrl(data, 256);
+    setCfg(c => ({ ...c, logoDataUrl: small }));
+  };
+
+  const savePreset = () => {
+    const name = (presetName || cfg.title || 'Preset').trim().slice(0, 40);
+    const item: WmPreset = { id: String(Date.now()), name, cfg: { ...cfg } };
+    const next = [item, ...presets.filter((p) => p.name !== name)].slice(0, 30);
+    setPresets(next);
+    savePresets(next);
+    setPresetName('');
+    showAlert(`Preset "${name}" disimpan.`, { title: 'Preset Watermark' });
+  };
+
+  const applyPreset = (p: WmPreset) => {
+    setCfg({ ...defaultConfig, ...p.cfg });
+  };
+
+  const deletePreset = (id: string) => {
+    const next = presets.filter((p) => p.id !== id);
+    setPresets(next);
+    savePresets(next);
   };
 
   const coordText = useMemo(() => (cfg.lat && cfg.lng ? `${cfg.lat}, ${cfg.lng}` : '-'), [cfg.lat, cfg.lng]);
@@ -444,6 +498,26 @@ export default function CameraTab() {
               </label>
               <button className="btn-ghost" onClick={() => setCfg(c => ({ ...c, logoDataUrl: '' }))} style={{ padding:'8px 10px', display:'inline-flex', alignItems:'center', gap: 6 }}><Trash2 size={14}/> Logo Default</button>
               <button className="btn-ghost" onClick={() => setCfg(defaultConfig)} style={{ padding:'8px 10px', display:'inline-flex', alignItems:'center', gap: 6 }}><Type size={14}/> Reset Default</button>
+            </div>
+
+            <div className="card-soft" style={{ padding: 12, display: 'grid', gap: 10 }}>
+              <div style={{ fontSize: 12.5, fontWeight: 800, color: 'var(--text)' }}>Preset Watermark</div>
+              <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                <input className="input" style={{ flex: '1 1 180px' }} value={presetName} onChange={(e) => setPresetName(e.target.value)} placeholder="Nama preset (mis. Patroli Malam)" />
+                <button className="btn-primary" onClick={savePreset} style={{ padding: '9px 14px' }}>Simpan Preset</button>
+              </div>
+              {presets.length === 0 ? (
+                <div style={{ fontSize: 12, color: 'var(--muted)' }}>Belum ada preset. Simpan konfigurasi watermark yang sering dipakai.</div>
+              ) : (
+                <div style={{ display: 'grid', gap: 8 }}>
+                  {presets.map((p) => (
+                    <div key={p.id} style={{ display: 'flex', gap: 8, alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', padding: '8px 10px', borderRadius: 10, border: '1px solid var(--border-subtle)', background: 'rgba(255,255,255,0.02)' }}>
+                      <button className="btn-ghost" onClick={() => applyPreset(p)} style={{ padding: '6px 10px', fontSize: 12, textAlign: 'left' }}>{p.name}</button>
+                      <button className="btn-ghost" onClick={() => deletePreset(p.id)} style={{ padding: '6px 8px', fontSize: 11, color: 'var(--bad)' }}><Trash2 size={13}/> Hapus</button>
+                    </div>
+                  ))}
+                </div>
+              )}
             </div>
 
             <div style={{ fontSize: 11.5, color: 'var(--muted)' }}>Koordinat saat ini: <span style={{ color:'var(--text)', fontFamily:'ui-monospace, monospace' }}>{coordText}</span></div>
