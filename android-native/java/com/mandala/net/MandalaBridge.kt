@@ -352,7 +352,11 @@ class MandalaBridge(private val activity: Activity) {
     @JavascriptInterface
     fun requestLocationPermission() { runUi {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-            activity.requestPermissions(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION), 1002)
+            val perms = mutableListOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)
+            if (Build.VERSION.SDK_INT >= 33) {
+                try { perms.add(Manifest.permission.NEARBY_WIFI_DEVICES) } catch (_: Exception) {}
+            }
+            activity.requestPermissions(perms.toTypedArray(), 1002)
         }
     } }
 

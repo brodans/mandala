@@ -7,6 +7,7 @@ import { SectionCard, Row, Chip, EmptyState, PageHeader } from '../components/ui
 import WifiAnalyzerCard from '../components/WifiAnalyzerCard';
 import SignalStatsBanner from '../components/SignalStatsBanner';
 import SignalBandBadge from '../components/SignalBandBadge';
+import * as bridge from '../lib/bridge';
 
 interface Props {
   signal: SignalInfo;
@@ -196,6 +197,18 @@ export default function DashboardTab({ signal: s, onNavigate, onInfoClick }: Pro
 
       {section === 'main' && (
         <div className="fade-in" style={{ display: 'grid', gap: 16 }}>
+          {bridge.isNativeAndroid() && (s.networkType === 'Butuh Izin' || s.networkType === 'Scanning...' || (s.carrierName || '').includes('Izin') || (s.wifiSsid || '').includes('Izin Lokasi')) && (
+            <div className="card" style={{ padding: 14, borderColor: 'color-mix(in srgb, var(--warn) 35%, transparent)' }}>
+              <div style={{ fontSize: 13, fontWeight: 800, color: 'var(--text)', marginBottom: 6 }}>Izin dibutuhkan untuk membaca sinyal/Wi‑Fi</div>
+              <div style={{ fontSize: 12, color: 'var(--muted)', lineHeight: 1.6, marginBottom: 10 }}>
+                Untuk nama Wi‑Fi (SSID), menara seluler, dan detail jaringan, aktifkan izin Lokasi + Telepon dan pastikan GPS/Lokasi perangkat aktif.
+              </div>
+              <div style={{ display:'flex', gap: 8, flexWrap:'wrap' }}>
+                <button className="btn-primary" style={{ padding:'9px 12px' }} onClick={() => { try { bridge.requestLocationPermission(); bridge.requestPhonePermission(); } catch {} }}>Minta Izin</button>
+                <button className="btn-ghost" style={{ padding:'9px 12px' }} onClick={() => { try { bridge.openLocationSettings(); } catch {} }}>Buka Pengaturan Lokasi</button>
+              </div>
+            </div>
+          )}
           {/* Hero Signal Card matching Kotlin SignalCardBg */}
           <div className="signal-hero-card" style={{ padding: 20 }}>
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
