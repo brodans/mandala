@@ -21,7 +21,6 @@ export default function CallScreenTab() {
       <PageHeader
         icon={<ShieldCheck size={20} />}
         title="Call Screening Manager"
-        subtitle="Blokir panggilan masuk secara senyap agar koneksi data tetap stabil saat main game, streaming, atau meeting."
         right={<Chip tone={enabled ? 'var(--good)' : 'var(--muted)'}>{enabled ? 'Aktif' : 'Nonaktif'}</Chip>}
       />
 

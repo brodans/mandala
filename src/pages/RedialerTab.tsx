@@ -75,7 +75,6 @@ export default function RedialerTab() {
       <PageHeader
         icon={<RefreshCw size={20} />}
         title="Auto Redialer"
-        subtitle="Panggil nomor berulang kali secara otomatis sampai tersambung, untuk kebutuhan darurat atau nomor sibuk."
         right={<Chip tone={running ? 'var(--good)' : 'var(--muted)'}>{running ? 'Berjalan' : 'Idle'}</Chip>}
       />
 

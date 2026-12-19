@@ -183,7 +183,6 @@ export default function DashboardTab({ signal: s, onNavigate, onInfoClick }: Pro
       <PageHeader
         icon={<Signal size={20} />}
         title="Dashboard Sinyal"
-        subtitle="Pantau sinyal seluler & Wi-Fi real-time, lalu akses cepat ke fitur penting Mandala Net."
         right={<Chip tone={s.dbm > -95 ? 'var(--good)' : 'var(--warn)'}>{s.networkType || 'N/A'}</Chip>}
       />
       {/* Kotlin-style horizontal pill navigation */}

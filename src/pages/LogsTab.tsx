@@ -23,7 +23,6 @@ export default function LogsTab() {
       <PageHeader
         icon={<ScrollText size={20} />}
         title="Logs & Riwayat"
-        subtitle="Pantau riwayat speed test, panggilan diblokir, log aplikasi, dan statistik firewall dalam satu tempat."
         right={<Chip tone="var(--accent)">{count} item</Chip>}
       />
 

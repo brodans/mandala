@@ -73,7 +73,6 @@ export default function VpnTab() {
       <PageHeader
         icon={<ShieldCheck size={20} />}
         title="VPN"
-        subtitle="Koneksi VPN cepat dengan satu tombol."
         right={<Chip tone={tone}>{label}</Chip>}
       />
 

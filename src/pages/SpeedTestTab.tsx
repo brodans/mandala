@@ -45,7 +45,6 @@ export default function SpeedTestTab() {
       <PageHeader
         icon={<Gauge size={20} />}
         title="Penguji Kecepatan Real-time"
-        subtitle="Uji download, upload, ping, jitter, packet loss, bufferbloat, dan server otomatis terdekat dengan speedometer profesional."
         right={<Chip tone={running ? 'var(--good)' : state.phase === 'complete' ? 'var(--good)' : 'var(--muted)'}>{phaseLabel[state.phase]}</Chip>}
       />
 

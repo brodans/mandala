@@ -25,7 +25,6 @@ export default function LocationTab() {
       <PageHeader
         icon={<MapPin size={20} />}
         title="Lokasi Palsu (Mock GPS)"
-        subtitle="Menu khusus mock location. Atur rute, simulasi gerak, dan aktifkan sebagai mock location app Android."
         right={
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
             <button className="btn-ghost" onClick={openDeveloperOptions} style={{ padding: '8px 10px', display:'inline-flex', alignItems:'center', gap: 6 }}>

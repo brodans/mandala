@@ -440,7 +440,6 @@ export default function CameraTab() {
       <PageHeader
         icon={<Camera size={20} />}
         title="Kamera Watermark"
-        subtitle="Ambil foto dengan watermark kustom (judul/logo/lokasi/waktu/koordinat). Default: MANDALA MAPS."
         right={
           <div style={{ display:'flex', gap: 8, flexWrap:'wrap' }}>
             <button className="btn-ghost" onClick={switchCamera} style={{ padding:'8px 10px', display:'inline-flex', alignItems:'center', gap: 6 }}><SwitchCamera size={14}/> Ganti Kamera</button>

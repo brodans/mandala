@@ -25,9 +25,8 @@ export default function ForceTab({ onInfoClick }: Props) {
       <PageHeader
         icon={<Zap size={20} />}
         title="Force Network (Lock 4G/5G)"
-        subtitle="Kunci jaringan ke mode LTE Only (4G) atau NR Only (5G) untuk koneksi yang lebih stabil sesuai kebutuhan."
         right={onInfoClick ? (
-          <button className="btn-ghost" onClick={onInfoClick} style={{ padding: '7px 10px' }} aria-label="Panduan Kunci Jaringan">
+          <button className="btn-ghost" onClick={onInfoClick} style={{ padding: '7px 10px' }} aria-label="Info">
             <Info size={16} />
           </button>
         ) : undefined}
