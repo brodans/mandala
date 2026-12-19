@@ -153,6 +153,7 @@ export default function WifiAnalyzerCard() {
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
     let list = rows.filter((n) => {
+      if (!showHidden && !(n.ssid || '').trim()) return false;
       if (band !== 'all' && n._band !== band) return false;
       if ((n.rssi ?? -127) < minRssi) return false;
       if (onlySecure && (n._sec.score <= 1)) return false;
@@ -170,7 +171,7 @@ export default function WifiAnalyzerCard() {
       return 0;
     });
     return list;
-  }, [rows, query, band, minRssi, onlySecure, sortBy]);
+  }, [rows, query, band, minRssi, onlySecure, sortBy, showHidden]);
 
   const selectedNet = useMemo(() => filtered.find(n => (n.bssid || n.ssid) === selected) || filtered[0] || null, [filtered, selected]);
   useEffect(() => { if (!selected && filtered[0]) setSelected(filtered[0].bssid || filtered[0].ssid); }, [filtered, selected]);

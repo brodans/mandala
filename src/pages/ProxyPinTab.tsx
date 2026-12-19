@@ -172,6 +172,9 @@ export default function ProxyPinTab() {
   });
   const [resp, setResp] = useState<ResponseView>({ status: '-', time: 0, headers: '', body: '' });
   const [loadingReq, setLoadingReq] = useState(false);
+  const [repeatN, setRepeatN] = useState(1);
+  const [repeatDelayMs, setRepeatDelayMs] = useState(0);
+  const [repeatSummary, setRepeatSummary] = useState<{ runs: number; ok: number; fail: number; avgMs: number } | null>(null);
   const [history, setHistory] = useLocal<ProxyHistoryItem[]>('mandala_proxy_history', [], (raw) => normalizeHistoryItems(raw).slice(0, 200));
   const [savedReqs, setSavedReqs] = useLocal<ProxySavedRequest[]>('mandala_proxy_saved', [], (raw) => normalizeSavedRequests(raw).slice(0, 200));
   const [favorites, setFavorites] = useLocal<ProxyFavorite[]>('mandala_proxy_favs', [], (raw) => normalizeFavorites(raw).slice(0, 200));
@@ -319,7 +322,21 @@ export default function ProxyPinTab() {
 
   const sendRequest = async () => {
     setLoadingReq(true);
-    try { await executeRequest(req); } finally { setLoadingReq(false); }
+    setRepeatSummary(null);
+    const runs = Math.max(1, Math.min(20, Math.round(Number(repeatN) || 1)));
+    const delay = Math.max(0, Math.min(10000, Math.round(Number(repeatDelayMs) || 0)));
+    try {
+      let ok = 0; let fail = 0; let totalMs = 0;
+      for (let i = 0; i < runs; i++) {
+        const item = await executeRequest(req);
+        totalMs += item.ms || 0;
+        if (item.status === 'ERROR' || /^5/.test(item.status)) fail++; else ok++;
+        if (i < runs - 1 && delay > 0) await new Promise((r) => setTimeout(r, delay));
+      }
+      if (runs > 1) setRepeatSummary({ runs, ok, fail, avgMs: Math.round(totalMs / runs) });
+    } finally {
+      setLoadingReq(false);
+    }
   };
 
   const loadDraft = (draft: ProxyRequestDraft) => {
@@ -627,7 +644,18 @@ export default function ProxyPinTab() {
             <div style={{ display: 'grid', gridTemplateColumns: 'minmax(86px, 112px) minmax(0, 1fr) auto', gap: 8 }}>
               <CustomSelect value={req.method} onChange={(v) => setReq((r) => ({ ...r, method: v }))} options={['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'HEAD', 'OPTIONS'].map((m) => ({ value: m, label: m }))} />
               <input className="input" value={req.url} onChange={(e) => setReq((r) => ({ ...r, url: e.target.value }))} placeholder="https://..." style={{ minWidth: 0 }} />
-              <button className="btn-primary" onClick={sendRequest} disabled={loadingReq} style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}><Play size={14} /> Send</button>
+              <button className="btn-primary" onClick={sendRequest} disabled={loadingReq} style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}><Play size={14} /> {loadingReq ? 'Sending...' : 'Send'}</button>
+            </div>
+            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+              <label style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 11.5, color: 'var(--muted)' }}>
+                Repeat
+                <input className="input" type="number" min={1} max={20} value={repeatN} onChange={(e) => setRepeatN(Math.max(1, Math.min(20, Number(e.target.value) || 1)))} style={{ width: 72, padding: '6px 8px' }} />
+              </label>
+              <label style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 11.5, color: 'var(--muted)' }}>
+                Delay ms
+                <input className="input" type="number" min={0} max={10000} step={100} value={repeatDelayMs} onChange={(e) => setRepeatDelayMs(Math.max(0, Math.min(10000, Number(e.target.value) || 0)))} style={{ width: 88, padding: '6px 8px' }} />
+              </label>
+              {repeatSummary && <Chip tone={repeatSummary.fail ? 'var(--warn)' : 'var(--good)'}>{repeatSummary.runs}x • OK {repeatSummary.ok} • Fail {repeatSummary.fail} • Avg {repeatSummary.avgMs} ms</Chip>}
             </div>
             <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
               <button className="btn-ghost" onClick={() => setShowCurlImport((v) => !v)} style={{ padding: '7px 10px', fontSize: 11.5, display: 'inline-flex', alignItems: 'center', gap: 6 }}><Link2 size={13} /> {showCurlImport ? 'Tutup Import cURL' : 'Import cURL'}</button>
