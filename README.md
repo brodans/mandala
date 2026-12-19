@@ -33,11 +33,13 @@
 ### Sinyal & Dashboard (`Sinyal`)
 - Monitor sinyal seluler & Wi-Fi real-time: RSSI/RSRP/RSRQ/SINR, kualitas, dBm, dan tower seluler terdeteksi.
 - Detail SIM 1 & SIM 2, panduan kualitas sinyal, statistik & riwayat sinyal, diagnosa Wi-Fi.
-- **Wi-Fi Analyzer** dengan beberapa tampilan: daftar AP, grafik, rating channel, time graph, vendor/OUI lookup, dan **Compare AP** (perbandingan dua access point).
-- Rating channel dihitung oleh engine **Rust native** (`analyze_wifi_channels`) saat berjalan di Tauri, dengan fallback TypeScript yang identik di browser (`Engine: Rust native` / `Engine: lokal`).
-- Analisis kongesti & **overlap/interferensi channel 2.4 GHz**, rekomendasi channel terbaik per band.
-- Riwayat **snapshot scan** (maksimal 30, tersimpan lokal) dan ekspor CSV/JSON.
-- Database OUI vendor lokal (207 entri) untuk identifikasi perangkat.
+- **Wi-Fi Analyzer**: daftar AP, grafik channel, rating channel, time graph, vendor/OUI lookup, compare AP, filter band/keamanan/RSSI/SSID, toggle SSID hidden, tampilan ringkas/lengkap.
+- Rating/channel plan dihitung oleh engine **Rust native** (`analyze_wifi_channels`) saat berjalan di Tauri, dengan fallback TypeScript identik di browser (`Engine: Rust native` / `Engine: lokal`); termasuk metadata DFS/UNII/lebar kanal & rekomendasi.
+- **Snapshot scan** lengkap (simpan/muat/export/import/bandingkan dengan scan live, migrasi format lama).
+- **Diagnostik & Pemulihan Wi-Fi** (native Android): status adapter/link/DNS/gateway/captive/validasi, sambung ulang, toggle Wi-Fi, buka panel/pengaturan Wi-Fi (fallback aman).
+- **Audit Postur Wi-Fi** defensif: skor/grade keamanan (open/WEP/WPA2/WPA3/WPS/enterprise), temuan, dan indikasi SSID ganda/evil-twin (heuristik).
+- **Handshake/PMKID Analyzer** (defensif, offline): verifikasi passphrase/wordlist dari capture `.pcap/.pcapng/.cap` milik sendiri via WebCrypto (tanpa deauth/capture/injeksi).
+- **Wi-Fi Widget** Android: konfigurasi judul/field/aksi/interval refresh (AlarmManager) via bridge + SharedPreferences, preview di app.
 
 ### Force Network (`Force`)
 - Panduan & pintasan membuka **Radio Info / Phone Info** untuk lock jaringan (LTE Only / NR Only) dengan rantai intent multi-vendor.
@@ -54,13 +56,15 @@
 
 ### Speed Test (`Speed`)
 - Pengujian ping, jitter, packet loss, download, dan upload dengan **speedometer gauge** real-time dan indikator setiap fase.
-- Pemilihan server otomatis (terdekat) atau manual dari daftar server.
-- Analitik riwayat, sparkline, klasifikasi kualitas koneksi, ringkasan hasil (copy/share), serta ekspor riwayat CSV.
+- Server otomatis (terdekat) / manual, server kustom (tambah/hapus), ping semua server + ranking.
+- Konfigurasi durasi DL/UL, thread DL/UL, jumlah ping; loaded latency/bufferbloat (saat download).
+- Analitik riwayat/tren (DL/UL/loaded ping), klasifikasi kualitas, ringkasan (copy/share), ekspor CSV.
 
 ### VPN Manager (`VPN`)
 - Impor/paste konfigurasi `.ovpn` dan tambah profil manual.
 - Parsing & validasi profil di **Rust** (`parse_vpn_config`, `validate_vpn_profile`): server, port, protokol, remote, cipher, auth, sertifikat/key, device.
-- Manajemen profil tersimpan, log aktivitas VPN, dan kontrol layanan VPN native Android.
+- Manajemen profil tersimpan, log aktivitas VPN, kontrol layanan VPN native Android.
+- UX jujur: di non-Android tidak menampilkan status connect palsu; pesan jelas saat engine tunnel native belum tersedia.
 
 ### Firewall (`Firewall`)
 - Firewall lokal berbasis Android `VpnService`: blokir aplikasi per jenis jaringan (**Wi-Fi** dan **Seluler**) secara terpisah.
@@ -98,10 +102,10 @@
 
 ### ProxyPin Toolbox (`ProxyPin`)
 - Manajemen konfigurasi proxy (host/port/tipe/status) dan **HTTP Request Composer** (method, URL, headers, body).
-- **Copy cURL lengkap**, **Copy Fetch**, parser/import cURL, riwayat request, favorit, dan simpan request.
-- **Rules / Rewrite manager** lokal dan **Environment Variables** dengan substitusi `{{nama}}` di URL/headers/body (termasuk saat kirim request, Copy cURL, Copy Fetch, dan peringatan variabel belum terdefinisi).
-- Tools pengolah data: encode/decode Base64-Hex-URL, hash, UUID, JWT decode, timestamp converter, JSON formatter/validator, regex tester, diff teks, URL parser.
-- WebSocket tester, network check, ekspor/impor data pendukung.
+- Import cURL, repeat send + delay + ringkasan, copy cURL/fetch, simpan request, favorit.
+- Riwayat request: filter query/domain/status, inspect, replay, favorit; export/import JSON + **HAR 1.2**.
+- **Rules / Rewrite manager** + script/engine tester, dan **Environment Variables** dengan substitusi `{{nama}}` (URL/headers/body, send/cURL/fetch, warning var undefined).
+- Tools: encode/decode, hash, AES (WebCrypto), UUID, JWT decode, timestamp, JSON formatter/validator, regex, diff teks, URL parser, WebSocket tester, network check.
 
 ### Logs & Riwayat (`Logs`)
 - Riwayat speed test, panggilan diblokir, statistik firewall, dan log aplikasi dalam satu tempat.
