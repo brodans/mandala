@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { CheckCheck, CheckCircle2, PhoneOff, ShieldCheck, Trash2 } from 'lucide-react';
+import { CheckCheck, PhoneOff, ShieldCheck, Trash2 } from 'lucide-react';
 import { Toggle, EmptyState, PageHeader, Chip } from '../components/ui';
 import { useCallScreen } from '../hooks/useCallScreen';
 import CallBlockStatsCard from '../components/CallBlockStatsCard';
@@ -127,15 +127,6 @@ export default function CallScreenTab() {
             ))}
           </div>
         )}
-
-        <div className="note-box" style={{ marginTop: 14 }}>
-          <div style={{ display: 'flex', gap: 8, alignItems: 'flex-start' }}>
-            <CheckCircle2 size={16} style={{ flexShrink: 0, marginTop: 1 }} />
-            <div>
-              <b>Catatan Penting:</b> Agar fitur ini bekerja maksimal di background, pastikan Mandala Net memiliki izin "Tampilkan di atas aplikasi lain" dan tidak dibatasi oleh penghemat baterai.
-            </div>
-          </div>
-        </div>
       </div>
     </div>
   );
