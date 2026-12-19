@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { invoke } from '@tauri-apps/api/core';
 import { Download, FileUp, Globe, KeyRound, Play, Plus, ShieldCheck, Square, Trash2, Upload } from 'lucide-react';
 import { PageHeader, SectionCard, Metric, EmptyState, Chip, InfoNote } from '../components/ui';
 import CustomSelect from '../components/CustomSelect';
@@ -19,7 +20,23 @@ function saveProfiles(items: VpnProfile[]) {
   try { localStorage.setItem(KEY, JSON.stringify(items.slice(0, 100))); } catch {}
 }
 
-function parseOvpn(name: string, config: string): VpnProfile {
+async function parseOvpn(name: string, config: string): Promise<VpnProfile> {
+  // Prefer Rust parser when running in Tauri
+  try {
+    const hasTauri = typeof window !== 'undefined' && ('__TAURI_INTERNALS__' in (window as any) || '__TAURI__' in (window as any));
+    if (hasTauri) {
+      const r = await invoke<any>('parse_vpn_config', { name, config });
+      return {
+        id: uid(),
+        name: String(r?.name || name.replace(/\.ovpn$/i, '') || r?.server || 'VPN'),
+        server: String(r?.server || 'unknown'),
+        port: Number(r?.port || 1194),
+        proto: (String(r?.proto || 'udp').toLowerCase() === 'tcp' ? 'tcp' : 'udp'),
+        config,
+        createdAt: Date.now(),
+      };
+    }
+  } catch {}
   const remote = config.match(/^\s*remote\s+([^\s#]+)\s+(\d+)?/mi);
   const proto = config.match(/^\s*proto\s+(udp|tcp)/mi);
   const port = config.match(/^\s*port\s+(\d+)/mi);
@@ -104,7 +121,7 @@ export default function VpnTab() {
 
   const importFile = async (file: File) => {
     const text = await file.text();
-    const p = parseOvpn(file.name, text);
+    const p = await parseOvpn(file.name, text);
     setProfiles(prev => [p, ...prev]);
     setSelectedId(p.id);
     pushLog(`Config diimpor: ${file.name}`);
