@@ -216,6 +216,7 @@ export default function VpnTab() {
           <button className="btn-ghost" onClick={() => fileRef.current?.click()} style={{ padding:'7px 10px', display:'inline-flex', alignItems:'center', gap: 6 }}><FileUp size={14}/> Import .ovpn</button>
           <button className="btn-ghost" onClick={exportProfiles} style={{ padding:'7px 10px', display:'inline-flex', alignItems:'center', gap: 6 }}><Download size={14}/> Export</button>
           <button className="btn-ghost" onClick={importProfilesJson} style={{ padding:'7px 10px', display:'inline-flex', alignItems:'center', gap: 6 }}><Upload size={14}/> Import JSON</button>
+          {profiles.length > 0 && <button className="btn-ghost" onClick={async () => { const ok = await showConfirm('Hapus semua profil VPN?', { title:'Hapus Semua Profil', confirmText:'Hapus', cancelText:'Batal', tone:'danger' }); if (!ok) return; setProfiles([]); setSelectedId(''); pushLog('Semua profil VPN dihapus.'); }} style={{ padding:'7px 10px', display:'inline-flex', alignItems:'center', gap: 6, color:'var(--bad)' }}><Trash2 size={14}/> Hapus Semua</button>}
           <input ref={fileRef} type="file" accept=".ovpn,.conf,.txt" style={{ display:'none' }} onChange={(e) => { const f = e.target.files?.[0]; if (f) importFile(f).catch(err => showAlert(String(err), { title:'Import Gagal' })); e.currentTarget.value=''; }} />
         </div>
       }>
