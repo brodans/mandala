@@ -78,6 +78,12 @@
 - Referensi port jaringan, HTTP status code, kamus istilah jaringan, direktori ASN.
 - Security checklist dan permission center.
 
+### Mandala Pair (`Mandala Pair`)
+
+- Kirim/siapkan file antar perangkat di jaringan lokal lewat URL/QR Mandala Pair.
+- Cek status server (auto-refresh), pilih alamat jaringan, buka/salin link, dan start/stop server native Rust (signaling/metadata) dari aplikasi.
+- Upload ke endpoint native memberi feedback jujur (diterima/tidak disimpan) sesuai kemampuan server aktif; transfer P2P penuh bergantung web UI/server Pair yang berjalan di jaringan.
+
 ### Lokasi Palsu / Mock GPS (`Lokasi`)
 - Menu khusus mock location dengan peta interaktif (MapLibre): atur titik, rute/waypoint, dan simulasi gerak.
 - Preset kecepatan (jalan, sepeda, motor, mobil), mode realistis, jeda di waypoint, dan rute tersimpan.
