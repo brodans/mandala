@@ -337,6 +337,7 @@ export default function DashboardTab({ signal: s, onNavigate, onInfoClick }: Pro
             <Row label="Alamat IP" value={s.wifiIp} mono />
             <Row label="Alamat MAC" value={s.wifiMac} mono />
           </SectionCard>
+          <WifiRecoveryCard />
           <WifiAnalyzerCard />
           <WifiWidgetCard />
         </div>
