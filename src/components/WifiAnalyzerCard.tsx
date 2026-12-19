@@ -20,6 +20,17 @@ function bandKey(freq: number): 'all' | '2.4' | '5' {
   return 'all';
 }
 
+function securityAudit(sec: string) {
+  const s = (sec || '').toUpperCase();
+  if (!s || s === 'UNKNOWN') return { label: 'Unknown', tone: 'var(--muted)', note: 'Tipe keamanan tidak terbaca.' };
+  if (s.includes('WPA3')) return { label: 'Aman (WPA3)', tone: 'var(--good)', note: 'Enkripsi modern.' };
+  if (s.includes('WPA2') || s.includes('WPA')) return { label: 'Cukup Aman', tone: '#84cc16', note: 'Gunakan password kuat & nonaktifkan WPS bila perlu.' };
+  if (s.includes('WEP')) return { label: 'Risiko Tinggi (WEP)', tone: 'var(--bad)', note: 'WEP lemah; sebaiknya upgrade ke WPA2/WPA3.' };
+  if (s.includes('OPEN') || s.includes('NONE') || s.includes('ESS')) return { label: 'Risiko Tinggi (Open)', tone: 'var(--bad)', note: 'Jaringan terbuka; hindari transaksi sensitif tanpa VPN.' };
+  return { label: 'Perlu Cek', tone: 'var(--warn)', note: 'Periksa konfigurasi keamanan router.' };
+}
+
+
 export default function WifiAnalyzerCard() {
   const [nets, setNets] = useState<WifiNetwork[]>([]);
   const [loading, setLoading] = useState(false);
@@ -65,7 +76,11 @@ export default function WifiAnalyzerCard() {
     const g24 = nets.filter(n => bandKey(n.frequency) === '2.4').length;
     const g5 = nets.filter(n => bandKey(n.frequency) === '5').length;
     const best = [...nets].sort((a,b)=>b.rssi-a.rssi)[0];
-    return { total, g24, g5, bestRssi: best?.rssi ?? null };
+    const risky = nets.filter(n => {
+      const t = securityAudit(n.security).label;
+      return t.startsWith('Risiko Tinggi');
+    }).length;
+    return { total, g24, g5, risky, bestRssi: best?.rssi ?? null };
   }, [nets]);
 
   const channels = new Map<number, number>();
@@ -102,10 +117,11 @@ export default function WifiAnalyzerCard() {
         <button className="btn-ghost" onClick={() => bridge.openNetworkSettings()} style={{ padding:'8px 10px', display:'inline-flex', alignItems:'center', gap:6 }}><Settings size={14}/> Pengaturan Wi-Fi</button>
       </div>
 
-      <div style={{ display:'grid', gridTemplateColumns:'repeat(4, minmax(0,1fr))', gap:10, marginBottom: 12 }}>
+      <div style={{ display:'grid', gridTemplateColumns:'repeat(5, minmax(0,1fr))', gap:10, marginBottom: 12 }}>
         <Metric label="Total" value={stats.total} sub="Jaringan" />
         <Metric label="2.4 GHz" value={stats.g24} sub="Jaringan" />
         <Metric label="5 GHz" value={stats.g5} sub="Jaringan" />
+        <Metric label="Risiko Tinggi" value={stats.risky} sub="Open/WEP" tone={stats.risky > 0 ? 'var(--bad)' : 'var(--good)'} />
         <Metric label="Sinyal Terbaik" value={stats.bestRssi != null ? `${stats.bestRssi} dBm` : '-'} sub={lastScan ? new Date(lastScan).toLocaleTimeString('id-ID') : '-'} />
       </div>
 
@@ -173,7 +189,9 @@ export default function WifiAnalyzerCard() {
                     <Chip>CH {n.channel || '-'}</Chip>
                     <Chip>{n.frequency ? `${n.frequency} MHz` : '-'}</Chip>
                     <Chip>{n.security || 'Unknown'}</Chip>
+                    {(() => { const a = securityAudit(n.security); return <Chip tone={a.tone}>{a.label}</Chip>; })()}
                   </div>
+                  {(() => { const a = securityAudit(n.security); return <div style={{ marginTop: 6, fontSize: 10.5, color: a.tone, lineHeight: 1.5 }}>{a.note}</div>; })()}
                   <div style={{ marginTop: 8 }}>
                     <div className="progress-track" style={{ height: 6 }}><div className="progress-fill" style={{ width: `${quality}%`, background: `linear-gradient(90deg, ${lvl.color}, var(--accent))` }} /></div>
                   </div>
