@@ -10,7 +10,7 @@ import WifiChannelChart from './WifiChannelChart';
 import { showAlert } from '../lib/uiDialog';
 import { lookupVendor } from '../lib/oui';
 
-type ViewId = 'ap' | 'graph' | 'rating' | 'time';
+type ViewId = 'ap' | 'graph' | 'rating' | 'time' | 'vendor';
 type SortKey = 'signal' | 'ssid' | 'channel' | 'security';
 type BandKey = 'all' | '2.4' | '5' | '6';
 
@@ -301,6 +301,7 @@ export default function WifiAnalyzerCard() {
               ['graph','Channel Graph'],
               ['rating','Channel Rating'],
               ['time','Time Graph'],
+              ['vendor','Vendor/OUI'],
             ] as [ViewId,string][]).map(([id,label]) => (
               <button key={id} className={`pill-tab ${view===id?'active':''}`} onClick={() => setView(id)}>{label}</button>
             ))}
@@ -437,7 +438,7 @@ export default function WifiAnalyzerCard() {
 
         <div style={{ display: 'grid', gap: 10 }}>
           {filtered.length === 0 && !loading ? <EmptyState text="Tidak ada jaringan Wi-Fi terdeteksi. Pastikan izin lokasi aktif, GPS/Wi-Fi menyala, lalu tekan Scan." /> : null}
-          {view !== 'time' && filtered.map((n, idx) => {
+          {(view === 'ap' || view === 'graph' || view === 'rating') && filtered.map((n, idx) => {
             const q = dbmLevel(n.rssi);
             const sec = n._sec;
             const active = (selectedNet && (selectedNet.bssid || selectedNet.ssid) === (n.bssid || n.ssid));
@@ -492,8 +493,26 @@ export default function WifiAnalyzerCard() {
           </div>
         )}
 
+        {view === 'vendor' && (
+          <div className="card-soft" style={{ padding: 12, display:'grid', gap: 10 }}>
+            <div style={{ fontSize: 13, fontWeight: 800, color:'var(--text)' }}>Vendor / OUI Lookup</div>
+            <div style={{ fontSize: 12, color:'var(--muted)' }}>Deteksi vendor dari BSSID (OUI prefix) untuk hasil scan saat ini.</div>
+            <div style={{ display:'grid', gap: 8 }}>
+              {filtered.slice(0,80).map((n,idx)=>(
+                <div key={idx} style={{ display:'flex', justifyContent:'space-between', gap:10, padding:'8px 0', borderBottom:'1px solid var(--border-subtle)', flexWrap:'wrap' }}>
+                  <div style={{ minWidth:0 }}>
+                    <div style={{ fontSize:12, fontWeight:700, color:'var(--text)', wordBreak:'break-word' }}>{n.ssid || '(hidden)'}</div>
+                    <div style={{ fontSize:11, color:'var(--muted)', fontFamily:'ui-monospace,monospace' }}>{n.bssid}</div>
+                  </div>
+                  <div style={{ fontSize:12, color:n._vendor?'var(--accent)':'var(--muted)', fontWeight:700 }}>{n._vendor || 'Unknown'}</div>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
         <div style={{ fontSize: 11, color: 'var(--muted)', lineHeight: 1.7 }}>
-          Fitur: scan AP, filter band/keamanan/RSSI, sort, grafik channel, rating channel, time graph riwayat RSSI, detail AP, estimasi jarak, export CSV/JSON, copy/share. Pada Android, hasil SSID/BSSID lengkap bergantung pada izin Lokasi dan Wi‑Fi/GPS aktif.
+          Fitur: scan AP, filter band/keamanan/RSSI, sort, grafik channel, rating channel, time graph riwayat RSSI, detail AP, estimasi jarak, vendor/OUI lookup, export CSV/JSON, copy/share. Pada Android, hasil SSID/BSSID lengkap bergantung pada izin Lokasi dan Wi‑Fi/GPS aktif.
         </div>
       </div>
     </SectionCard>
