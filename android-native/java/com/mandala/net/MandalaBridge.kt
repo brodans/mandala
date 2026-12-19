@@ -67,21 +67,107 @@ class MandalaBridge(private val activity: Activity) {
         }
     }
 
+    private fun isEmulatorDevice(): Boolean {
+        val fingerprint = Build.FINGERPRINT ?: ""
+        val model = Build.MODEL ?: ""
+        val product = Build.PRODUCT ?: ""
+        val brand = Build.BRAND ?: ""
+        val device = Build.DEVICE ?: ""
+        val manufacturer = Build.MANUFACTURER ?: ""
+        return (fingerprint.startsWith("generic")
+                || fingerprint.startsWith("unknown")
+                || model.contains("google_sdk")
+                || model.contains("Emulator")
+                || model.contains("Android SDK built for x86")
+                || product.contains("sdk_gphone")
+                || product.contains("emulator")
+                || product.contains("simulator")
+                || (brand.startsWith("generic") && device.startsWith("generic"))
+                || manufacturer.contains("Genymotion"))
+    }
+
     @JavascriptInterface
     fun openDeveloperOptions() {
-        runUi {
-            try {
-                activity.startActivity(android.content.Intent(android.provider.Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS))
-            } catch (_: Exception) {
-                try { activity.startActivity(android.content.Intent(android.provider.Settings.ACTION_SETTINGS)) } catch (_: Exception) {}
-            }
-        }
+        runUi { openDeveloperSettingsCompat() }
     }
 
     @JavascriptInterface
     fun openLocationSettings() {
         runUi {
             try { activity.startActivity(android.content.Intent(android.provider.Settings.ACTION_LOCATION_SOURCE_SETTINGS)) } catch (_: Exception) {}
+        }
+    }
+
+    private fun openDeveloperSettingsCompat() {
+        val extrasBundle = android.os.Bundle().apply {
+            putString(":settings:fragment_args_key", "mock_location_app")
+            putString(":settings:show_fragment_args", "mock_location_app")
+            putString("extra_fragment_key", "mock_location_app")
+            putString("show_fragment_args_key", "mock_location_app")
+            putString("android:view_id", "mock_location_app")
+        }
+
+        val devIntent = Intent(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS).apply {
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+            putExtras(extrasBundle)
+            putExtra(":settings:show_fragment_args", extrasBundle)
+            putExtra(":settings:fragment_args_key", "mock_location_app")
+            putExtra(":settings:show_fragment_args_key", "mock_location_app")
+            putExtra("extra_fragment_key", "mock_location_app")
+            putExtra("show_fragment_args_key", "mock_location_app")
+            putExtra("android:view_id", "mock_location_app")
+            putExtra("android:view_id_resource_name", "mock_location_app")
+        }
+
+        val intentsToTry = listOf(
+            devIntent,
+            Intent().apply {
+                setClassName("com.android.settings", "com.android.settings.Settings\$DevelopmentSettingsDashboardActivity")
+                flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+                putExtras(extrasBundle)
+                putExtra(":settings:show_fragment_args", extrasBundle)
+                putExtra(":settings:fragment_args_key", "mock_location_app")
+                putExtra("show_fragment_args_key", "mock_location_app")
+            },
+            Intent().apply {
+                setClassName("com.android.settings", "com.android.settings.Settings\$DevelopmentSettingsActivity")
+                flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+                putExtras(extrasBundle)
+            },
+            Intent().apply {
+                setClassName("com.android.settings", "com.android.settings.DevelopmentSettings")
+                flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+                putExtras(extrasBundle)
+            },
+            Intent(Settings.ACTION_DEVICE_INFO_SETTINGS).apply {
+                flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+            },
+            Intent(Settings.ACTION_SETTINGS).apply {
+                flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+            }
+        )
+
+        val isEmu = isEmulatorDevice()
+        val deviceTypeLabel = if (isEmu) "Emulator" else "HP Asli (${Build.MANUFACTURER} ${Build.MODEL})"
+        var launched = false
+        for ((index, intentToTry) in intentsToTry.withIndex()) {
+            try {
+                activity.startActivity(intentToTry)
+                launched = true
+                val toastMsg = when {
+                    index < 4 -> if (isEmu)
+                        "Terdeteksi $deviceTypeLabel. Membuka Opsi Developer & mencoba scroll ke 'Pilih aplikasi lokasi palsu'."
+                    else
+                        "Terdeteksi $deviceTypeLabel. Membuka Opsi Developer. Cari/pilih 'Aplikasi lokasi palsu' lalu pilih Mandala Net."
+                    index == 4 -> "Opsi Developer belum aktif. Ketuk 'Nomor Build' 7x di Info Perangkat."
+                    else -> "Buka Pengaturan lalu cari 'Opsi Developer / Opsi Pengembang'."
+                }
+                android.widget.Toast.makeText(activity, toastMsg, android.widget.Toast.LENGTH_LONG).show()
+                break
+            } catch (_: Exception) { }
+        }
+        if (!launched) {
+            android.widget.Toast.makeText(activity, "Gagal membuka Pengaturan otomatis. Buka manual: Opsi Developer > Pilih aplikasi lokasi palsu.", android.widget.Toast.LENGTH_LONG).show()
         }
     }
 
@@ -760,13 +846,7 @@ class MandalaBridge(private val activity: Activity) {
 
     @JavascriptInterface
     fun openMockLocationSettings() { runUi {
-        try {
-            val intent = Intent(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS)
-            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            activity.startActivity(intent)
-        } catch (_: Exception) {
-            safeStart(Intent(Settings.ACTION_SETTINGS))
-        }
+        openDeveloperSettingsCompat()
     } }
 
     private fun safeStart(intent: Intent) {
