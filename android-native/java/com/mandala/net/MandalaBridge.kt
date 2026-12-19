@@ -630,6 +630,40 @@ class MandalaBridge(private val activity: Activity) {
     } }
 
     @JavascriptInterface
+    fun saveImageBase64(fileName: String, base64DataUrl: String): String {
+        return try {
+            val clean = base64DataUrl.substringAfter(",", base64DataUrl)
+            val bytes = android.util.Base64.decode(clean, android.util.Base64.DEFAULT)
+            val safeName = if (fileName.isNotBlank()) fileName else "mandala-photo-${System.currentTimeMillis()}.jpg"
+            val mime = when {
+                base64DataUrl.startsWith("data:image/png") -> "image/png"
+                base64DataUrl.startsWith("data:image/webp") -> "image/webp"
+                else -> "image/jpeg"
+            }
+            val resolver = activity.contentResolver
+            val values = android.content.ContentValues().apply {
+                put(android.provider.MediaStore.MediaColumns.DISPLAY_NAME, safeName)
+                put(android.provider.MediaStore.MediaColumns.MIME_TYPE, mime)
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                    put(android.provider.MediaStore.MediaColumns.RELATIVE_PATH, "Pictures/Mandala")
+                    put(android.provider.MediaStore.MediaColumns.IS_PENDING, 1)
+                }
+            }
+            val uri = resolver.insert(android.provider.MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values)
+                ?: return "{\"ok\":false,\"message\":\"Gagal membuat file media.\"}"
+            resolver.openOutputStream(uri)?.use { it.write(bytes) } ?: return "{\"ok\":false,\"message\":\"Gagal menulis file.\"}"
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                values.clear()
+                values.put(android.provider.MediaStore.MediaColumns.IS_PENDING, 0)
+                resolver.update(uri, values, null, null)
+            }
+            "{\"ok\":true,\"message\":\"Foto disimpan ke Galeri (Pictures/Mandala).\"}"
+        } catch (e: Exception) {
+            "{\"ok\":false,\"message\":${org.json.JSONObject.quote(e.message ?: "Gagal menyimpan foto.")}}"
+        }
+    }
+
+    @JavascriptInterface
     fun getWifiScan(): String {
         return try {
             val wm = activity.applicationContext.getSystemService(Context.WIFI_SERVICE) as android.net.wifi.WifiManager

@@ -3,6 +3,7 @@ import { Camera, Download, Image as ImageIcon, MapPin, RefreshCw, Settings2, Swi
 import { PageHeader, SectionCard, InfoNote } from '../components/ui';
 import CustomSelect from '../components/CustomSelect';
 import { showAlert } from '../lib/uiDialog';
+import { saveImageBase64 } from '../lib/bridge';
 
 type WmType = 'default' | 'simple';
 type WmConfig = {
@@ -271,10 +272,17 @@ export default function CameraTab() {
 
   const download = () => {
     if (!captured) return;
-    const a = document.createElement('a');
-    a.href = captured;
-    a.download = `mandala-camera-${Date.now()}.jpg`;
-    a.click();
+    const name = `mandala-camera-${Date.now()}.jpg`;
+    const res = saveImageBase64(name, captured);
+    if (!res?.ok) {
+      // fallback
+      const a = document.createElement('a');
+      a.href = captured;
+      a.download = name;
+      a.click();
+    } else {
+      showAlert(res.message || 'Foto disimpan.', { title: 'Tersimpan' });
+    }
   };
 
   const onPickLogo = async (file?: File | null) => {

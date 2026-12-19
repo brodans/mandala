@@ -47,6 +47,7 @@ declare global {
       getNetworkMode?: () => string;
       getWifiScan?: () => string;
       shareText?: (text: string) => void;
+      saveImageBase64?: (fileName: string, base64DataUrl: string) => string;
       getPlatform?: () => string;
       hasPermission?: (perm: string) => boolean;
       getPendingTab?: () => number;
@@ -256,6 +257,22 @@ export function shareText(text: string) {
   if (hasAndroid() && window.AndroidMandala?.shareText) return window.AndroidMandala.shareText(text);
   if (navigator.share) { navigator.share({ text }).catch(() => {}); return; }
   try { navigator.clipboard.writeText(text); } catch {}
+}
+
+export function saveImageBase64(fileName: string, dataUrl: string): { ok: boolean; message: string } {
+  if (hasAndroid() && window.AndroidMandala?.saveImageBase64) {
+    return safeJson(window.AndroidMandala.saveImageBase64(fileName, dataUrl), { ok: false, message: 'Gagal menyimpan.' });
+  }
+  // browser fallback
+  try {
+    const a = document.createElement('a');
+    a.href = dataUrl;
+    a.download = fileName;
+    a.click();
+    return { ok: true, message: 'Gambar diunduh.' };
+  } catch (e: any) {
+    return { ok: false, message: e?.message || 'Gagal menyimpan gambar.' };
+  }
 }
 
 // --- Mock Location (Native Android bridge) ---
