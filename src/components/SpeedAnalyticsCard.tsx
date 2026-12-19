@@ -42,6 +42,14 @@ export default function SpeedAnalyticsCard({ history }: { history: SpeedHistoryE
         <Metric label="UL Rata-rata" value={`${analytics.ulAvg}`} sub={`${analytics.ulMin}–${analytics.ulMax} Mbps`} tone="var(--warn)" />
         <Metric label="Ping Rata-rata" value={`${analytics.pingAvg} ms`} sub={`Jitter avg ${analytics.jitterAvg} ms`} tone="var(--accent)" />
         <Metric label="Konsistensi" value={`${analytics.consistencyPct}%`} sub={`DL ${analytics.dlMin}–${analytics.dlMax}`} />
+        {analytics.bufferbloatAvg != null && (
+          <Metric
+            label="Bufferbloat Avg"
+            value={`+${analytics.bufferbloatAvg} ms`}
+            sub={`Loaded ${analytics.loadedPingAvg ?? '-'} ms`}
+            tone={analytics.bufferbloatAvg < 30 ? 'var(--good)' : analytics.bufferbloatAvg < 100 ? 'var(--warn)' : 'var(--bad)'}
+          />
+        )}
       </div>
 
       {recent.length >= 2 && (
@@ -54,6 +62,12 @@ export default function SpeedAnalyticsCard({ history }: { history: SpeedHistoryE
             <div style={{ fontSize: 11, fontWeight: 800, color: 'var(--warn)', marginBottom: 4 }}>Tren Upload (Mbps)</div>
             <MiniSparkline values={recent.map((r) => r.uploadMbps)} color="var(--warn)" />
           </div>
+          {recent.some((r) => typeof r.loadedPingMs === 'number') && (
+            <div className="card-soft" style={{ padding: 12 }}>
+              <div style={{ fontSize: 11, fontWeight: 800, color: 'var(--accent)', marginBottom: 4 }}>Tren Loaded Ping (ms)</div>
+              <MiniSparkline values={recent.filter((r) => typeof r.loadedPingMs === 'number').map((r) => r.loadedPingMs as number)} color="var(--accent)" />
+            </div>
+          )}
         </div>
       )}
     </SectionCard>

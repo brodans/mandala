@@ -14,6 +14,10 @@ export interface SpeedStats {
   pingMin: number;
   pingMax: number;
   jitterAvg: number;
+  /** Average loaded latency while download saturated the link (ms), when samples exist. */
+  loadedPingAvg: number | null;
+  /** Average bufferbloat delta (loaded-idle ping), ms. */
+  bufferbloatAvg: number | null;
   grade: 'A+' | 'A' | 'B' | 'C' | 'D';
   gradeColor: string;
   consistencyPct: number;
@@ -56,6 +60,12 @@ export function computeSpeedAnalytics(history: SpeedHistoryEntry[]): SpeedStats 
   else if (dlAvg >= 12 && pingAvg <= 90) { grade = 'B'; gradeColor = '#84cc16'; }
   else if (dlAvg >= 5) { grade = 'C'; gradeColor = 'var(--warn)'; }
 
+  const loadedSamples = history
+    .filter((h) => typeof h.loadedPingMs === 'number' && Number.isFinite(h.loadedPingMs))
+    .map((h) => ({ loaded: h.loadedPingMs as number, idle: h.pingMs || 0 }));
+  const loadedPingAvg = loadedSamples.length ? loadedSamples.reduce((a, b) => a + b.loaded, 0) / loadedSamples.length : null;
+  const bufferbloatAvg = loadedSamples.length ? loadedSamples.reduce((a, b) => a + Math.max(0, b.loaded - b.idle), 0) / loadedSamples.length : null;
+
   return {
     count: history.length,
     dlAvg: Number(dlAvg.toFixed(1)),
@@ -70,6 +80,8 @@ export function computeSpeedAnalytics(history: SpeedHistoryEntry[]): SpeedStats 
     pingMin: Math.round(pings[0]),
     pingMax: Math.round(pings[pings.length - 1]),
     jitterAvg: Math.round(jitterAvg),
+    loadedPingAvg: loadedPingAvg == null ? null : Math.round(loadedPingAvg),
+    bufferbloatAvg: bufferbloatAvg == null ? null : Math.round(bufferbloatAvg),
     grade,
     gradeColor,
     consistencyPct,
