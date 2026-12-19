@@ -177,8 +177,16 @@ export default function FirewallTab({ onInfoClick }: Props) {
             placeholder="Cari nama aplikasi atau package..."
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            style={{ paddingLeft: 38 }}
+            style={{ paddingLeft: 38, paddingRight: query ? 38 : 12 }}
           />
+          {query && (
+            <button onClick={() => setQuery('')} title="Hapus pencarian" style={{ position:'absolute', right: 10, top: 10, width: 28, height: 28, borderRadius: 8, display:'flex', alignItems:'center', justifyContent:'center', color:'var(--muted)' }}>
+              <X size={14} />
+            </button>
+          )}
+        </div>
+        <div style={{ fontSize: 11.5, color: 'var(--muted2)', marginBottom: 10 }}>
+          Menampilkan {sortedApps.length} dari {apps.length} aplikasi{query ? ` untuk "${query}"` : ''}.
         </div>
 
         <div style={{ display: 'grid', gap: 8, maxHeight: 540, overflow: 'auto', paddingRight: 2 }}>
