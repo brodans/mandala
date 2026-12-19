@@ -1049,6 +1049,7 @@ export default function LocationMapCard() {
         <button className="btn-ghost" onClick={openInGoogleMaps} style={{ padding: '8px 10px' }}>Buka di Google Maps</button>
         <button className="btn-ghost" onClick={openRouteInGoogleMaps} style={{ padding: '8px 10px' }}>Buka Rute di GMaps</button>
         <button className="btn-ghost" onClick={copyRouteLink} style={{ padding: '8px 10px' }}>Salin Link Rute</button>
+        <button className="btn-ghost" onClick={async () => { try { await navigator.clipboard.writeText(`${pos.lat.toFixed(6)}, ${pos.lng.toFixed(6)}`); setNotice('Koordinat disalin.'); window.setTimeout(() => setNotice(null), 2000); } catch { showAlert(`${pos.lat.toFixed(6)}, ${pos.lng.toFixed(6)}`, { title: 'Koordinat' }); } }} style={{ padding: '8px 10px' }}>Salin Koordinat</button>
         <button className="btn-ghost" onClick={() => setMapStyleMode(m => m === 'vector' ? 'raster' : 'vector')} style={{ padding: '8px 10px', color: 'var(--accent)' }}>
           Peta: {mapStyleMode === 'vector' ? 'Bersih (Vector)' : 'OSM Raster'}
         </button>
