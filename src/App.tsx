@@ -23,9 +23,8 @@ const VpnTab = lazy(() => import('./pages/VpnTab'));
 const LocationTab = lazy(() => import('./pages/LocationTab'));
 const CameraTab = lazy(() => import('./pages/CameraTab'));
 const LogsTab = lazy(() => import('./pages/LogsTab'));
-const MandalaSendTab = lazy(() => import('./pages/SendTab'));
 
-const INDEX_TO_TAB: TabId[] = ['signal', 'force', 'call', 'redial', 'speed', 'firewall', 'device', 'logs', 'vpn', 'location', 'camera', 'send'];
+const INDEX_TO_TAB: TabId[] = ['signal', 'force', 'call', 'redial', 'speed', 'firewall', 'device', 'logs', 'vpn', 'location', 'camera'];
 
 export default function App() {
   const [showSplash, setShowSplash] = useState(true);
@@ -39,11 +38,8 @@ export default function App() {
 
   // Support Android home screen widget deep-links (tab_to_open)
   useEffect(() => {
-    const sendCode = new URLSearchParams(window.location.search).get('mandalaSend');
     const pending = getPendingTab();
-    if (sendCode) {
-      setTab('send');
-    } else if (pending >= 0 && INDEX_TO_TAB[pending]) {
+    if (pending >= 0 && INDEX_TO_TAB[pending]) {
       setTab(INDEX_TO_TAB[pending]);
     }
     const onOpenTab = (e: Event) => {
@@ -103,7 +99,6 @@ export default function App() {
             {tab === 'firewall' && <FirewallTab onInfoClick={() => openDetail(2)} />}
             {tab === 'device' && <DeviceTab />}
             {tab === 'logs' && <LogsTab />}
-            {tab === 'send' && <MandalaSendTab />}
           </Suspense>
         </div>
       </main>

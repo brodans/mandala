@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import type { TabId } from '../types';
 import { cn } from '../lib/format';
-import { Camera, Cpu, Gauge, Grid2X2, MapPin, Phone, RefreshCw, ScrollText, Send, Shield, ShieldCheck, Signal, X, Zap } from 'lucide-react';
+import { Camera, Cpu, Gauge, Grid2X2, MapPin, Phone, RefreshCw, ScrollText, Shield, ShieldCheck, Signal, X, Zap } from 'lucide-react';
 
 interface Props {
   active: TabId;
@@ -23,7 +23,6 @@ const moreTabs: { id: TabId; label: string; icon: React.ReactNode }[] = [
   { id: 'location', label: 'Lokasi', icon: <MapPin size={19} /> },
   { id: 'camera', label: 'Kamera', icon: <Camera size={19} /> },
   { id: 'logs', label: 'Logs', icon: <ScrollText size={19} /> },
-  { id: 'send', label: 'Mandala Send', icon: <Send size={19} /> },
 ];
 
 export default function TabBar({ active, onChange }: Props) {

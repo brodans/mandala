@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { AlertTriangle, CheckCircle2, FileUp, Globe, Power, Shield, ShieldCheck, Square, Trash2, Wifi } from 'lucide-react';
-import { EmptyState, PageHeader, Metric, Chip, SectionCard } from '../components/ui';
+import { EmptyState, PageHeader, Metric, Chip } from '../components/ui';
 import * as bridge from '../lib/bridge';
 import type { VpnProfile } from '../types';
 import { KEYS, store } from '../lib/storage';
@@ -96,11 +96,10 @@ export default function VpnTab() {
   const connected = status.state === 'connected';
   const connecting = status.state === 'connecting';
   const connect = async () => {
-    if (!selectedProfile) {
-      await showAlert('Impor profil OpenVPN yang valid terlebih dahulu.', { title: 'Profil Belum Dipilih' });
-      return;
-    }
-    await showAlert(`Profil “${selectedProfile.name}” lolos validasi dasar, tetapi engine OpenVPN belum terintegrasi. Tidak ada koneksi yang dimulai.`, { title: 'Engine VPN Belum Tersedia' });
+    await showAlert(
+      'Engine VPN full-tunnel belum tersedia di build ini. Android hanya memiliki interface TUN lokal tanpa koneksi ke server, jadi tidak ada koneksi yang dimulai. Impor profil tidak akan mengaktifkan tunnel.',
+      { title: 'Koneksi VPN Belum Tersedia' },
+    );
   };
 
   const importProfile = async (event: React.ChangeEvent<HTMLInputElement>) => {
@@ -156,8 +155,8 @@ export default function VpnTab() {
     }
   };
 
-  const tone = connected ? 'var(--warn)' : connecting ? 'var(--warn)' : status.state === 'error' ? 'var(--bad)' : 'var(--muted)';
-  const label = connected ? 'INTERFACE LOKAL' : connecting ? 'MENYIAPKAN INTERFACE' : status.state === 'error' ? 'GAGAL' : 'ENGINE TIDAK AKTIF';
+  const tone = connected ? 'var(--accent)' : connecting ? 'var(--warn)' : status.state === 'error' ? 'var(--bad)' : 'var(--muted)';
+  const label = connected ? 'TUN LOKAL' : connecting ? 'MENYIAPKAN TUN' : status.state === 'error' ? 'GAGAL' : 'ENGINE BELUM TERSEDIA';
 
   return (
     <div className="fade-in" style={{ display: 'grid', gap: 16 }}>
@@ -167,7 +166,72 @@ export default function VpnTab() {
         right={<Chip tone={tone}>{label}</Chip>}
       />
 
-      <SectionCard title="Profil OpenVPN" icon={<Globe size={16} color="var(--accent)" />}>
+      <div className="signal-hero-card vpn-hero" style={{ padding: 'clamp(18px, 5vw, 28px)', display: 'grid', gap: 20, justifyItems: 'center', textAlign: 'center' }}>
+        <div className="vpn-orb" style={{
+          width: 148, height: 148, borderRadius: 999, display: 'grid', placeItems: 'center',
+          background: connected ? 'color-mix(in srgb, var(--accent) 12%, transparent)' : connecting ? 'color-mix(in srgb, var(--warn) 12%, transparent)' : 'color-mix(in srgb, var(--surface-variant) 28%, transparent)',
+          border: `2px solid ${connected ? 'color-mix(in srgb, var(--accent) 38%, transparent)' : connecting ? 'color-mix(in srgb, var(--warn) 38%, transparent)' : 'var(--border)'}`,
+          boxShadow: connected ? '0 0 0 10px color-mix(in srgb, var(--accent) 7%, transparent)' : 'none',
+        }}>
+          <button
+            onClick={connected || connecting ? disconnect : connect}
+            disabled={busy}
+            className="vpn-power-button"
+            style={{
+              width: 118, height: 118, borderRadius: 999, border: 'none', cursor: busy ? 'default' : 'pointer',
+              background: connected ? 'linear-gradient(180deg, var(--accent), var(--accent-strong))' : connecting ? 'linear-gradient(180deg, var(--warn), var(--warn-solid))' : 'linear-gradient(180deg, var(--surface-variant), var(--surface2))',
+              color: connected ? 'var(--on-accent)' : 'var(--text)', display: 'grid', placeItems: 'center', gap: 6,
+              boxShadow: '0 10px 24px rgba(0,0,0,0.2)',
+            }}
+            aria-label={connected ? 'Putuskan interface TUN lokal' : connecting ? 'Batalkan persiapan interface' : 'Lihat status ketersediaan engine VPN'}
+          >
+            <Power size={38} />
+            <span style={{ fontSize: 11, fontWeight: 800, letterSpacing: 0.4 }}>{connected ? 'STOP' : connecting ? '...' : 'INFO'}</span>
+          </button>
+        </div>
+
+        <div style={{ display: 'grid', gap: 7, maxWidth: 520 }}>
+          <div style={{ fontSize: 'clamp(20px, 5vw, 24px)', fontWeight: 900, color: connected ? 'var(--accent)' : 'var(--text)' }}>
+            {connected ? 'TUN Lokal Aktif' : connecting ? 'Menyiapkan TUN Lokal...' : 'Engine VPN Belum Tersedia'}
+          </div>
+          <div style={{ fontSize: 13, color: 'var(--muted)', overflowWrap: 'anywhere' }}>
+            {status.server || selectedProfile?.server || 'Koneksi langsung tanpa file belum dapat dimulai'}
+          </div>
+          <div className="vpn-engine-notice">
+            <AlertTriangle size={16} aria-hidden="true" />
+            <span>
+              {connected || connecting
+                ? 'Interface TUN lokal tidak terhubung ke server dan tidak merutekan lalu lintas internet. Ini bukan tunnel VPN penuh.'
+                : 'Build ini belum menyertakan engine dan endpoint VPN. Tidak ada koneksi yang dimulai; status akan tetap jelas dan tidak mengklaim tunnel aktif.'}
+            </span>
+          </div>
+          {status.state === 'error' && status.message ? <div style={{ fontSize: 12, color: 'var(--muted2)' }}>{status.message}</div> : null}
+        </div>
+
+        <div className="vpn-metrics" style={{ width: '100%', maxWidth: 560, display: 'grid', gap: 10 }}>
+          <Metric label="Durasi TUN" value={fmtDur(status.durationSec || 0)} sub="lokal" />
+          <Metric label="Data masuk TUN" value={fmtBytes(status.rxBytes || 0)} sub="bukan trafik tunnel" tone="var(--accent)" />
+          <Metric label="Data keluar" value="—" sub="tidak diukur" tone="var(--muted)" />
+        </div>
+
+        <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', justifyContent: 'center' }}>
+          {!connected && !connecting ? (
+            <button className="btn-primary" onClick={connect} disabled={busy} style={{ minHeight: 44, minWidth: 190, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 8 }}>
+              <Shield size={16} /> Periksa ketersediaan
+            </button>
+          ) : (
+            <button className="btn-danger" onClick={disconnect} disabled={busy} style={{ minHeight: 44, minWidth: 160, padding: '10px 16px', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 8 }}>
+              <Square size={16} /> Putuskan TUN lokal
+            </button>
+          )}
+        </div>
+      </div>
+
+      <details className="card vpn-advanced" style={{ padding: 16 }}>
+        <summary style={{ display: 'flex', alignItems: 'center', gap: 9, minHeight: 32, color: 'var(--text)', fontSize: 14, fontWeight: 800, cursor: 'pointer' }}>
+          <Globe size={16} color="var(--accent)" /> Profil manual (opsional, tidak mengaktifkan koneksi)
+        </summary>
+        <div style={{ marginTop: 14 }}>
         <input ref={fileInputRef} type="file" accept=".ovpn,.conf,application/x-openvpn-profile" hidden onChange={importProfile} />
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 12 }}>
           <button className="btn-primary" onClick={() => fileInputRef.current?.click()} style={{ display: 'inline-flex', alignItems: 'center', gap: 8, padding: '9px 13px' }}>
@@ -178,7 +242,7 @@ export default function VpnTab() {
         </div>
 
         {profiles.length === 0 ? (
-          <EmptyState text="Belum ada profil VPN. Impor file OpenVPN untuk menyimpan dan memeriksa endpoint-nya." icon={<Shield size={18} />} />
+          <EmptyState text="Tidak perlu mengimpor profil untuk melihat status VPN. Profil manual hanya disimpan dan diperiksa secara dasar; engine koneksi belum tersedia." icon={<Shield size={18} />} />
         ) : (
           <div style={{ display: 'grid', gap: 10 }}>
             <label style={{ display: 'grid', gap: 6 }}>
@@ -203,65 +267,8 @@ export default function VpnTab() {
             )}
           </div>
         )}
-      </SectionCard>
-
-      <div className={connected ? 'signal-hero-card' : 'card'} style={{ padding: 24, display: 'grid', gap: 18, justifyItems: 'center', textAlign: 'center' }}>
-        <div style={{
-          width: 148, height: 148, borderRadius: 999, display: 'grid', placeItems: 'center',
-          background: connected ? 'rgba(34,197,94,0.10)' : connecting ? 'rgba(245,158,11,0.10)' : 'rgba(148,163,184,0.08)',
-          border: `2px solid ${connected ? 'rgba(34,197,94,0.35)' : connecting ? 'rgba(245,158,11,0.35)' : 'var(--border)'}`,
-          boxShadow: connected ? '0 0 0 10px rgba(34,197,94,0.06)' : 'none',
-          transition: 'all .2s ease',
-        }}>
-          <button
-            onClick={connected || connecting ? disconnect : connect}
-            disabled={busy}
-            style={{
-              width: 118, height: 118, borderRadius: 999, border: 'none', cursor: busy ? 'default' : 'pointer',
-              background: connected ? 'linear-gradient(180deg, #22c55e, #16a34a)' : connecting ? 'linear-gradient(180deg, #f59e0b, #d97706)' : 'linear-gradient(180deg, #334155, #1e293b)',
-              color: '#fff', display: 'grid', placeItems: 'center', gap: 6,
-              boxShadow: '0 10px 24px rgba(0,0,0,0.25)',
-            }}
-            aria-label={connected ? 'Putuskan VPN' : 'Hubungkan VPN'}
-          >
-            <Power size={38} />
-            <span style={{ fontSize: 12, fontWeight: 800, letterSpacing: 0.4 }}>{connected ? 'STOP' : connecting ? '...' : 'START'}</span>
-          </button>
         </div>
-
-        <div style={{ display: 'grid', gap: 6 }}>
-          <div style={{ fontSize: 24, fontWeight: 900, color: connected ? 'var(--good)' : 'var(--text)' }}>
-            {connected ? 'Interface Lokal Aktif' : connecting ? 'Menyiapkan Interface Lokal...' : 'Tunnel VPN Tidak Tersedia'}
-          </div>
-          <div style={{ fontSize: 13, color: 'var(--muted)' }}>
-            {status.profileName || selectedProfile?.name || 'Tidak ada profil VPN aktif'}{status.server ? ` • ${status.server}` : selectedProfile ? ` • ${selectedProfile.server}:${selectedProfile.port}/${selectedProfile.proto}` : ''}
-          </div>
-          <div style={{ fontSize: 12, color: 'var(--warn)', lineHeight: 1.5 }}>
-            {connected || connecting
-              ? 'Interface TUN lokal tidak merutekan lalu lintas ke server. Tidak ada tunnel penuh atau proteksi VPN.'
-              : 'Profil dapat disimpan dan diekspor. Koneksi membutuhkan engine OpenVPN yang belum terintegrasi.'}
-          </div>
-          {status.state === 'error' && status.message ? <div style={{ fontSize: 12, color: 'var(--muted2)' }}>{status.message}</div> : null}
-        </div>
-
-        <div style={{ width: '100%', maxWidth: 560, display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0,1fr))', gap: 10 }}>
-          <Metric label="Durasi" value={fmtDur(status.durationSec || 0)} sub="Sesi" />
-          <Metric label="Download" value={fmtBytes(status.rxBytes || 0)} sub="RX" tone="var(--good)" />
-          <Metric label="Upload" value={fmtBytes(status.txBytes || 0)} sub="TX" tone="var(--warn)" />
-        </div>
-
-        <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', justifyContent: 'center' }}>
-          {!connected && !connecting ? (
-            <button className="btn-primary" onClick={connect} disabled={busy} style={{ minWidth: 160, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 8 }}>
-              <Shield size={16} /> Hubungkan
-            </button>
-          ) : (
-            <button className="btn-danger" onClick={disconnect} disabled={busy} style={{ minWidth: 160, padding: '10px 16px', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 8 }}>
-              <Square size={16} /> Putuskan
-            </button>
-          )}
-        </div>
-      </div>
+      </details>
 
       <div className="card" style={{ padding: 16, display: 'grid', gap: 10 }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13, fontWeight: 800, color: 'var(--text)' }}>
@@ -269,8 +276,8 @@ export default function VpnTab() {
         </div>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0,1fr))', gap: 10 }}>
           <div className="card-soft" style={{ padding: 12 }}>
-            <div style={{ fontSize: 11, color: 'var(--muted)', fontWeight: 700 }}>Profil</div>
-            <div style={{ marginTop: 4, fontSize: 13, color: 'var(--text)', fontWeight: 700 }}>{status.profileName || 'Tidak tersedia'}</div>
+            <div style={{ fontSize: 11, color: 'var(--muted)', fontWeight: 700 }}>Engine full-tunnel</div>
+            <div style={{ marginTop: 4, fontSize: 13, color: 'var(--text)', fontWeight: 700 }}>Belum terintegrasi</div>
           </div>
           <div className="card-soft" style={{ padding: 12 }}>
             <div style={{ fontSize: 11, color: 'var(--muted)', fontWeight: 700 }}>Koneksi</div>

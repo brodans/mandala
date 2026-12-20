@@ -10,7 +10,6 @@ import {
   RefreshCw,
   ScrollText,
   Search,
-  Send,
   Settings,
   Shield,
   ShieldCheck,
@@ -29,7 +28,7 @@ interface Destination {
 }
 
 const DESTINATIONS: Destination[] = [
-  { id: 'signal', label: 'Sinyal & Dashboard', description: 'Monitor sinyal, Wi‑Fi Analyzer, seluler & jaringan', keywords: 'signal sinyal wifi analyzer seluler tower dashboard monitor audit keamanan handshake wps evil twin recovery fluxion', icon: Signal },
+  { id: 'signal', label: 'Sinyal & Dashboard', description: 'Monitor sinyal, Wi‑Fi Analyzer, seluler & jaringan', keywords: 'signal sinyal wifi analyzer seluler tower dashboard monitor audit keamanan handshake wps evil twin recovery', icon: Signal },
   { id: 'force', label: 'Force Network', description: 'Paksa mode jaringan, band, dan pengaturan radio', keywords: 'force network 4g 5g lte wcdma band radio', icon: Zap },
   { id: 'call', label: 'Call Screening', description: 'Blokir panggilan dan whitelist kontak', keywords: 'call panggilan telepon blokir spam screening', icon: Phone },
   { id: 'redial', label: 'Auto Redial', description: 'Panggilan ulang otomatis dengan jeda & batas', keywords: 'redial panggil ulang otomatis repeat call', icon: RefreshCw },
@@ -40,7 +39,6 @@ const DESTINATIONS: Destination[] = [
   { id: 'location', label: 'Lokasi Palsu (Mock GPS)', description: 'Mock location, rute perjalanan, dan simulasi gerak', keywords: 'lokasi mock gps location palsu rute map', icon: MapPin },
   { id: 'camera', label: 'Kamera Watermark', description: 'Kamera watermark dengan logo, judul, alamat, koordinat', keywords: 'kamera camera watermark foto logo alamat koordinat', icon: Camera },
   { id: 'logs', label: 'Log Aktivitas', description: 'Riwayat aktivitas dan log aplikasi', keywords: 'log logs aktivitas riwayat', icon: ScrollText },
-  { id: 'send', label: 'Mandala Send', description: 'Pairing QR dan transfer file peer-to-peer', keywords: 'send kirim file transfer berbagi QR pairing peer to peer', icon: Send },
 ];
 
 interface Props {
