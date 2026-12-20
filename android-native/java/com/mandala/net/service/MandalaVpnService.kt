@@ -61,7 +61,7 @@ class MandalaVpnService : VpnService() {
             try {
                 establish(name)
                 MandalaVpnState.state = "connected"
-                MandalaVpnState.message = "VPN aktif • ${MandalaVpnState.server.ifBlank { name }}"
+                MandalaVpnState.message = "Interface TUN lokal aktif tanpa tunnel ke server. Lalu lintas internet tidak dirutekan melalui VPN."
                 updateNotif(MandalaVpnState.message)
                 startTicker()
                 drainLoop()
@@ -176,7 +176,7 @@ class MandalaVpnService : VpnService() {
 
         return NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_notif_mandala)
-            .setContentTitle(if (MandalaVpnState.state == "connected") "Mandala VPN Terhubung" else "Mandala VPN")
+            .setContentTitle(if (MandalaVpnState.state == "connected") "Interface VPN Lokal (Tanpa Tunnel)" else "Mandala VPN")
             .setContentText(sub)
             .setStyle(NotificationCompat.BigTextStyle().bigText("$text\n$sub"))
             .setContentIntent(pi)

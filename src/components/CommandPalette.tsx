@@ -10,6 +10,7 @@ import {
   RefreshCw,
   ScrollText,
   Search,
+  Send,
   Settings,
   Shield,
   ShieldCheck,
@@ -39,6 +40,7 @@ const DESTINATIONS: Destination[] = [
   { id: 'location', label: 'Lokasi Palsu (Mock GPS)', description: 'Mock location, rute perjalanan, dan simulasi gerak', keywords: 'lokasi mock gps location palsu rute map', icon: MapPin },
   { id: 'camera', label: 'Kamera Watermark', description: 'Kamera watermark dengan logo, judul, alamat, koordinat', keywords: 'kamera camera watermark foto logo alamat koordinat', icon: Camera },
   { id: 'logs', label: 'Log Aktivitas', description: 'Riwayat aktivitas dan log aplikasi', keywords: 'log logs aktivitas riwayat', icon: ScrollText },
+  { id: 'send', label: 'Mandala Send', description: 'Pairing QR dan transfer file peer-to-peer', keywords: 'send kirim file transfer berbagi QR pairing peer to peer', icon: Send },
 ];
 
 interface Props {

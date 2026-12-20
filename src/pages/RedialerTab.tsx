@@ -10,6 +10,7 @@ import * as bridge from '../lib/bridge';
 export default function RedialerTab() {
   const { number, setNumber, delay, setDelay, ring, setRing, maxRetries, setMaxRetries, status, callCount, countdown, running, start, stop } = useRedialer();
   const { presets, addPreset, removePreset, sessionLogs, recordSession, clearSessions } = useRedialPresets();
+  const native = bridge.isNativeAndroid();
   const [hasOverlay, setHasOverlay] = useState(() => bridge.canDrawOverlays());
   const [hasCallPerm, setHasCallPerm] = useState(() => {
     try { return (bridge as any).hasPermission?.('android.permission.CALL_PHONE') ?? !bridge.isNativeAndroid(); } catch { return !bridge.isNativeAndroid(); }
@@ -133,11 +134,11 @@ export default function RedialerTab() {
             <div>
               <div style={{ fontSize: 14, fontWeight: 800, color: 'var(--text)' }}>Izin Overlay (Floating Status)</div>
               <div style={{ fontSize: 12, color: 'var(--muted)', marginTop: 2 }}>
-                {hasOverlay ? 'Izin overlay aktif. Status redial bisa tampil di atas aplikasi lain.' : 'Izin overlay belum aktif. Aktifkan agar status panggilan terlihat saat aplikasi di background.'}
+                {!native ? 'Izin overlay hanya dapat diperiksa dan diubah di aplikasi Android.' : hasOverlay ? 'Izin overlay aktif. Status redial bisa tampil di atas aplikasi lain.' : 'Izin overlay belum aktif. Aktifkan agar status panggilan terlihat saat aplikasi di background.'}
               </div>
             </div>
           </div>
-          {!hasOverlay && (
+          {native && !hasOverlay && (
             <button className="btn-ghost" onClick={() => bridge.openOverlaySettings()} style={{ display: 'inline-flex', alignItems: 'center', gap: 8, padding: '8px 10px' }}>
               <Settings size={14} /> Buka Izin
             </button>
@@ -150,21 +151,23 @@ export default function RedialerTab() {
             <div>
               <div style={{ fontSize: 14, fontWeight: 800, color: 'var(--text)' }}>Izin Telepon (Wajib untuk Auto Redial)</div>
               <div style={{ fontSize: 12, color: 'var(--muted)', marginTop: 2 }}>
-                {(hasCallPerm && hasPhoneStatePerm)
+                {!native
+                  ? 'Auto redial dan izin telepon hanya tersedia di aplikasi Android.'
+                  : (hasCallPerm && hasPhoneStatePerm)
                   ? 'Izin telepon aktif. Auto redial siap digunakan.'
                   : 'Izin CALL_PHONE / READ_PHONE_STATE belum aktif. Tanpa izin ini, panggilan otomatis tidak bisa berjalan.'}
               </div>
             </div>
           </div>
           <div style={{ display:'flex', gap:8, flexWrap:'wrap' }}>
-            {!(hasCallPerm && hasPhoneStatePerm) && (
+            {native && !(hasCallPerm && hasPhoneStatePerm) && (
               <button className="btn-primary" onClick={() => { try { bridge.requestPhonePermission(); bridge.requestNotificationPermission(); } catch {} }} style={{ display: 'inline-flex', alignItems: 'center', gap: 8, padding: '8px 12px' }}>
                 Beri Izin Telepon
               </button>
             )}
-            <button className="btn-ghost" onClick={() => { try { bridge.openAppSettings(); } catch {} }} style={{ display: 'inline-flex', alignItems: 'center', gap: 8, padding: '8px 12px' }}>
+            {native && <button className="btn-ghost" onClick={() => { try { bridge.openAppSettings(); } catch {} }} style={{ display: 'inline-flex', alignItems: 'center', gap: 8, padding: '8px 12px' }}>
               Pengaturan App
-            </button>
+            </button>}
           </div>
         </div>
       </div>

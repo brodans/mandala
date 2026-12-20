@@ -14,12 +14,13 @@ interface Props {
   config: SpeedTestConfig;
   onConfigChange: (patch: Partial<SpeedTestConfig>) => void;
   running: boolean;
+  pingingServers: boolean;
   onStart: () => void;
   onStop: () => void;
   phaseLabel: Record<string, string>;
 }
 
-export default function SpeedControlCard({ state, serverId, setServerId, servers, serverPings, config, onConfigChange, running, onStart, onStop, phaseLabel }: Props) {
+export default function SpeedControlCard({ state, serverId, setServerId, servers, serverPings, config, onConfigChange, running, pingingServers, onStart, onStop, phaseLabel }: Props) {
   const [showAdvanced, setShowAdvanced] = useState(false);
   const server = servers.find((s) => s.id === serverId) || servers[0];
   const gaugeValue = running ? state.currentSpeedMbps : (state.downloadMbps || state.uploadMbps || state.currentSpeedMbps);
@@ -120,8 +121,8 @@ export default function SpeedControlCard({ state, serverId, setServerId, servers
             <Chip tone="#f59e0b">↑ {state.uploadMbps ? state.uploadMbps.toFixed(2) : '-'} Mbps</Chip>
           </div>
           {!running ? (
-            <button className="btn-primary" onClick={onStart} style={{ display: 'inline-flex', alignItems: 'center', gap: 10, minWidth: 170, justifyContent:'center', padding:'14px 24px', fontSize: 15, borderRadius: 999, boxShadow:'0 10px 28px color-mix(in srgb, var(--accent) 28%, transparent)' }}>
-              <Play size={18} /> {state.phase === 'complete' || state.phase === 'error' ? 'Ulangi Tes' : 'GO / Mulai Tes'}
+            <button className="btn-primary" onClick={onStart} disabled={pingingServers} style={{ display: 'inline-flex', alignItems: 'center', gap: 10, minWidth: 170, justifyContent:'center', padding:'14px 24px', fontSize: 15, borderRadius: 999, boxShadow:'0 10px 28px color-mix(in srgb, var(--accent) 28%, transparent)' }}>
+              <Play size={18} /> {pingingServers ? 'Menunggu ping selesai' : state.phase === 'complete' || state.phase === 'error' ? 'Ulangi Tes' : 'GO / Mulai Tes'}
             </button>
           ) : (
             <button className="btn-danger" onClick={onStop} style={{ display: 'inline-flex', alignItems: 'center', gap: 8, minWidth: 140, justifyContent:'center', padding:'12px 20px' }}><Square size={16} /> Batal</button>

@@ -79,6 +79,32 @@ export default function WifiWidgetCard() {
       }
     >
       <div style={{ display: 'grid', gap: 12 }}>
+        <div className="wifi-widget-preview-wrap">
+          <div className="wifi-widget-preview-label">PRATINJAU TAMPILAN · BUKAN DATA LIVE</div>
+          <div className="wifi-widget-preview">
+            {config.showTitle && <div className="wifi-widget-preview-title">{config.title}</div>}
+            {config.showStatus && <span className="wifi-widget-preview-status">PREVIEW</span>}
+            <div className="wifi-widget-preview-network">
+              <span className="wifi-widget-preview-signal"><span aria-hidden="true">◉</span> {config.showSignal ? 'Nama jaringan' : '••••••••'}</span>
+              {config.showSignal && <span className="wifi-widget-preview-db">— dBm</span>}
+            </div>
+            {config.showIp && <div className="wifi-widget-preview-meta">IP lokal jaringan</div>}
+            {config.showExtra && (
+              <div className="wifi-widget-preview-meta">
+                {[config.showBand && 'Band', config.showChannel && 'Channel', config.showLinkSpeed && 'Link', config.showSecurity && 'Keamanan', config.showBssid && 'BSSID', config.showUpdated && 'Update']
+                  .filter(Boolean)
+                  .join('  ·  ') || 'Detail tambahan disembunyikan'}
+              </div>
+            )}
+            {config.showButtons && (
+              <div className="wifi-widget-preview-actions">
+                <span>Pengaturan</span>
+                <span>Refresh</span>
+              </div>
+            )}
+          </div>
+        </div>
+
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 220px), 1fr))', gap: 10, alignItems: 'end' }}>
           <label style={{ display: 'grid', gap: 5 }}>
             <span style={{ fontSize: 11, color: 'var(--muted)', fontWeight: 700 }}>Judul Widget (maks 40 karakter)</span>

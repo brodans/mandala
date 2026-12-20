@@ -4,9 +4,9 @@ import { cn } from '../lib/format';
 export function SectionCard({ title, icon, children, right }: { title: string; icon?: React.ReactNode; children: React.ReactNode; right?: React.ReactNode }) {
   return (
     <div className="card" style={{ padding: 18 }}>
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, marginBottom: 14 }}>
+      <div className="section-card-head">
         <div className="section-title" style={{ margin: 0 }}>{icon}{title}</div>
-        {right}
+        {right && <div className="section-card-actions">{right}</div>}
       </div>
       {children}
     </div>

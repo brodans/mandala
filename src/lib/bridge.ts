@@ -101,82 +101,21 @@ export async function getSignalInfo(): Promise<SignalInfo> {
   if (hasAndroid() && window.AndroidMandala?.getSignalInfo) {
     return safeJson(window.AndroidMandala.getSignalInfo(), defaultSignal);
   }
-  const nav: any = navigator as any;
-  const conn = nav.connection || nav.mozConnection || nav.webkitConnection;
-  const online = navigator.onLine;
-  const jitter = Math.round(Math.sin(Date.now() / 3000) * 3);
-  const simDbm = online ? -79 + jitter : -120;
-  const wifiDbm = online ? -54 + Math.round(Math.cos(Date.now() / 2500) * 2) : -127;
-  return {
-    ...defaultSignal,
-    networkType: conn?.effectiveType ? String(conn.effectiveType).toUpperCase() : (online ? '4G LTE' : 'OFFLINE'),
-    carrierName: online ? 'Mandala Net Preview' : 'Disconnected',
-    levelDescription: online ? 'Sangat Baik' : 'Tidak Terhubung',
-    qualityPercent: online ? 82 : 0,
-    dbm: simDbm,
-    asu: online ? 54 : 0,
-    isWifiConnected: online,
-    wifiSsid: online ? (conn?.effectiveType ? `Preview Wi-Fi (${conn.effectiveType.toUpperCase()})` : 'Connected') : 'Disconnected',
-    wifiBssid: online ? 'A2:11:22:33:44:55' : '00:00:00:00:00:00',
-    wifiDbm,
-    wifiLinkSpeed: conn?.downlink ? Math.round(conn.downlink * 50) : (online ? 433 : 0),
-    wifiFrequency: online ? 5180 : 0,
-    wifiChannel: online ? 36 : 0,
-    wifiIp: online ? '192.168.1.100 (Preview)' : '0.0.0.0',
-    wifiMac: 'Protected (Android 10+)',
-    sim1Carrier: online ? 'SIM 1 Preview' : 'No SIM / Inactive',
-    sim1Dbm: simDbm,
-    sim1NetworkType: online ? 'LTE' : 'None',
-    sim1Band: online ? 'Band 3 (1800 MHz)' : 'N/A',
-    sim1FreqRange: online ? '1805 - 1880 MHz' : 'N/A',
-    sim1Cid: online ? 12345678 : -1,
-    sim1Pci: online ? 241 : -1,
-    sim1Enb: online ? 48225 : -1,
-    sim1LacTac: online ? 10240 : -1,
-    sim1Mcc: online ? '510' : '000',
-    sim1Mnc: online ? '10' : '00',
-    sim1Arfcn: online ? 1850 : -1,
-    isDualSim: false,
-    towers: online
-      ? [
-          { type: 'LTE', cid: 12345678, lacTac: 10240, pci: 241, dbm: simDbm, isServing: true },
-          { type: 'LTE', cid: 12345690, lacTac: 10240, pci: 118, dbm: simDbm - 11, isServing: false },
-          { type: 'NR', cid: 98765432, lacTac: 10240, pci: 312, dbm: simDbm - 16, isServing: false },
-        ]
-      : [],
-    cellHistory: [-90, -88, -85, -87, -82, -84, -80, -81, -83, simDbm],
-    wifiHistory: [-60, -58, -62, -55, -57, -59, -56, -54, -57, wifiDbm],
-  };
+  return { ...defaultSignal };
 }
 
 export async function getInstalledApps(): Promise<AppInfo[]> {
   if (hasAndroid() && window.AndroidMandala?.getInstalledApps) {
     return safeJson(window.AndroidMandala.getInstalledApps(), []);
   }
-  return [
-    { name: 'Chrome', packageName: 'com.android.chrome', isSystem: false, isBlockedWifi: false, isBlockedCellular: false },
-    { name: 'YouTube', packageName: 'com.google.android.youtube', isSystem: false, isBlockedWifi: false, isBlockedCellular: false },
-    { name: 'WhatsApp', packageName: 'com.whatsapp', isSystem: false, isBlockedWifi: false, isBlockedCellular: false },
-    { name: 'Instagram', packageName: 'com.instagram.android', isSystem: false, isBlockedWifi: false, isBlockedCellular: false },
-    { name: 'Facebook', packageName: 'com.facebook.katana', isSystem: false, isBlockedWifi: false, isBlockedCellular: false },
-    { name: 'Tokopedia', packageName: 'com.tokopedia.tkpd', isSystem: false, isBlockedWifi: false, isBlockedCellular: false },
-    { name: 'Gojek', packageName: 'com.gojek.app', isSystem: false, isBlockedWifi: false, isBlockedCellular: false },
-    { name: 'Shopee', packageName: 'com.shopee.id', isSystem: false, isBlockedWifi: false, isBlockedCellular: false },
-    { name: 'Android System WebView', packageName: 'com.google.android.webview', isSystem: true, isBlockedWifi: false, isBlockedCellular: false },
-  ];
+  return [];
 }
 
 export async function getWifiScan(): Promise<WifiNetwork[]> {
   if (hasAndroid() && window.AndroidMandala?.getWifiScan) {
     return safeJson(window.AndroidMandala.getWifiScan(), []);
   }
-  return [
-    { ssid: 'Mandala-Office', bssid: 'A2:11:22:33:44:55', rssi: -42, frequency: 5180, channel: 36, security: 'WPA2/WPA3', bandwidth: '80MHz' },
-    { ssid: 'Mandala-Guest', bssid: 'A2:11:22:33:44:56', rssi: -58, frequency: 2412, channel: 1, security: 'WPA2', bandwidth: '20MHz' },
-    { ssid: 'Tetuko-Net', bssid: 'B4:22:33:44:55:66', rssi: -67, frequency: 2462, channel: 11, security: 'WPA2', bandwidth: '20MHz' },
-    { ssid: 'Home-5G', bssid: 'C6:33:44:55:66:77', rssi: -73, frequency: 5220, channel: 44, security: 'WPA3', bandwidth: '80MHz' },
-    { ssid: 'Cafe-WiFi', bssid: 'D8:44:55:66:77:88', rssi: -81, frequency: 2437, channel: 6, security: 'Open', bandwidth: '20MHz' },
-  ];
+  return [];
 }
 
 export async function getDeviceSnapshot(): Promise<DeviceSnapshot> {
@@ -187,23 +126,21 @@ export async function getDeviceSnapshot(): Promise<DeviceSnapshot> {
 }
 
 function fallbackDevice(): DeviceSnapshot {
-  const nav: any = navigator as any;
-  const cores = nav.hardwareConcurrency || 4;
-  const mem = nav.deviceMemory ? `${nav.deviceMemory} GB (browser)` : 'N/A';
   return {
-    model: 'Browser Preview', brand: 'Web', manufacturer: navigator.vendor || 'Unknown',
-    device: nav.platform || 'web', product: 'mandala-web', hardware: 'web',
-    board: 'web', androidVersion: 'N/A (Preview)', sdkInt: 0, securityPatch: 'N/A',
-    buildId: 'web-preview', fingerprint: navigator.userAgent.slice(0, 80),
-    supportedAbis: ['wasm', 'js'], uptime: '-',
-    kernelVersion: 'N/A (Web)', bootloader: '-', javaVm: 'V8 / JS Engine', selinux: 'N/A', isRooted: false,
-    screenResolution: `${window.screen.width} x ${window.screen.height}`, refreshRate: '60 Hz', density: `${window.devicePixelRatio || 1}x`,
-    totalRam: mem, usedRam: '-', availRam: '-',
-    totalStorage: '-', usedStorage: '-', availStorage: '-',
-    cpuModel: `${cores} logical cores`, cpuVendor: 'Host CPU', cpuArchitecture: '64-bit', cpuTopology: `${cores} Logical Threads`,
-    cpuProcess: '-', cpuRevision: '-', cpuMinFreq: '-', cpuMaxFreq: '-', cpuGovernor: '-',
-    cpuCores: cores, cpuFreqs: Array.from({ length: Math.min(cores, 8) }, (_, i) => `Core ${i}: Active`),
-    gpuRenderer: 'WebGL / Host GPU', gpuVendor: 'Browser', gpuLoad: '-',
+    available: false,
+    model: 'Tidak tersedia', brand: 'Tidak tersedia', manufacturer: 'Tidak tersedia',
+    device: 'Tidak tersedia', product: 'Tidak tersedia', hardware: 'Tidak tersedia',
+    board: 'Tidak tersedia', androidVersion: 'Tidak tersedia', sdkInt: 0, securityPatch: 'Tidak tersedia',
+    buildId: 'Tidak tersedia', fingerprint: 'Tidak tersedia',
+    supportedAbis: [], uptime: 'Tidak tersedia',
+    kernelVersion: 'Tidak tersedia', bootloader: 'Tidak tersedia', javaVm: 'Tidak tersedia', selinux: 'Tidak tersedia',
+    screenResolution: 'Tidak tersedia', refreshRate: 'Tidak tersedia', density: 'Tidak tersedia',
+    totalRam: 'Tidak tersedia', usedRam: 'Tidak tersedia', availRam: 'Tidak tersedia',
+    totalStorage: 'Tidak tersedia', usedStorage: 'Tidak tersedia', availStorage: 'Tidak tersedia',
+    cpuModel: 'Tidak tersedia', cpuVendor: 'Tidak tersedia', cpuArchitecture: 'Tidak tersedia', cpuTopology: 'Tidak tersedia',
+    cpuProcess: 'Tidak tersedia', cpuRevision: 'Tidak tersedia', cpuMinFreq: 'Tidak tersedia', cpuMaxFreq: 'Tidak tersedia', cpuGovernor: 'Tidak tersedia',
+    cpuCores: 0, cpuFreqs: [],
+    gpuRenderer: 'Tidak tersedia', gpuVendor: 'Tidak tersedia', gpuLoad: 'Tidak tersedia',
     battery: { level: 0, temperature: 0, voltage: 0, status: 'Unknown', health: 'Unknown', technology: 'Unknown', isCharging: false, powerSource: '-' },
     sensors: [],
     thermalZones: [],
@@ -344,7 +281,7 @@ export function isCallScreenRoleHeld(): boolean {
 }
 export function canDrawOverlays(): boolean {
   if (hasAndroid() && window.AndroidMandala?.canDrawOverlays) return !!window.AndroidMandala.canDrawOverlays();
-  return true;
+  return false;
 }
 export function pickContact() {
   if (hasAndroid() && window.AndroidMandala?.pickContact) return window.AndroidMandala.pickContact();
@@ -359,7 +296,11 @@ export function getBlockedDataStats(): Record<string, number> { if (hasAndroid()
 export function clearBlockedDataStats() { if (hasAndroid() && window.AndroidMandala?.clearBlockedDataStats) return window.AndroidMandala.clearBlockedDataStats(); }
 export function getBlockedAttempts(): BlockedAttempt[] { if (hasAndroid() && window.AndroidMandala?.getBlockedAttempts) return safeJson(window.AndroidMandala.getBlockedAttempts(), []); return []; }
 export function clearBlockedAttempts() { if (hasAndroid() && window.AndroidMandala?.clearBlockedAttempts) return window.AndroidMandala.clearBlockedAttempts(); }
-export function startRedialer(number: string, delay: number, ring: number, max: number) { if (hasAndroid() && window.AndroidMandala?.startRedialer) return window.AndroidMandala.startRedialer(number, delay, ring, max); showAlert(`Mode demo: akan menelepon ${number} (delay ${delay}s, ring ${ring}s, max ${max}x). Fitur ini aktif penuh di Android.`, { title: 'Mode Demo' }); }
+export function startRedialer(number: string, delay: number, ring: number, max: number): boolean {
+  if (!hasAndroid() || !window.AndroidMandala?.startRedialer) return false;
+  window.AndroidMandala.startRedialer(number, delay, ring, max);
+  return true;
+}
 export function toggleRedialerPause() { if (hasAndroid() && window.AndroidMandala?.toggleRedialerPause) return window.AndroidMandala.toggleRedialerPause(); }
 export function stopRedialer() { if (hasAndroid() && window.AndroidMandala?.stopRedialer) return window.AndroidMandala.stopRedialer(); }
 export function getRedialerState() { if (hasAndroid() && window.AndroidMandala?.getRedialerState) return safeJson(window.AndroidMandala.getRedialerState(), null as any); return null; }
@@ -369,7 +310,7 @@ export function setCallBlocking(enabled: boolean, mode: number) { if (hasAndroid
 export function getBlockedCalls(): BlockedCall[] { if (hasAndroid() && window.AndroidMandala?.getBlockedCalls) return safeJson(window.AndroidMandala.getBlockedCalls(), []); return []; }
 export function clearBlockedCallsNative() { if (hasAndroid() && window.AndroidMandala?.clearBlockedCalls) return window.AndroidMandala.clearBlockedCalls(); }
 export function getNetworkMode(): string { if (hasAndroid() && window.AndroidMandala?.getNetworkMode) return window.AndroidMandala.getNetworkMode() || 'Tidak tersedia'; return '• SIM 1: Mode preview web (buka di Android untuk membaca pengaturan sistem)'; }
-export function hasPermission(perm: string): boolean { if (hasAndroid() && window.AndroidMandala?.hasPermission) return !!window.AndroidMandala.hasPermission(perm); return true; }
+export function hasPermission(perm: string): boolean { if (hasAndroid() && window.AndroidMandala?.hasPermission) return !!window.AndroidMandala.hasPermission(perm); return false; }
 export function requestPhonePermission() { if (hasAndroid() && window.AndroidMandala?.requestPhonePermission) return window.AndroidMandala.requestPhonePermission(); }
 export function requestLocationPermission() { if (hasAndroid() && window.AndroidMandala?.requestLocationPermission) return window.AndroidMandala.requestLocationPermission(); }
 export function requestNotificationPermission() { if (hasAndroid() && window.AndroidMandala?.requestNotificationPermission) return window.AndroidMandala.requestNotificationPermission(); }

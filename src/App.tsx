@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { lazy, Suspense, useEffect, useState } from 'react';
 import type { TabId } from './types';
 import { useTheme } from './hooks/useTheme';
 import { useSignalMonitor } from './hooks/useSignalMonitor';
@@ -11,19 +11,21 @@ import SettingsDialog from './components/SettingsDialog';
 import ToastContainer from './components/ToastContainer';
 import UiDialogHost from './components/UiDialogHost';
 import CommandPalette from './components/CommandPalette';
-import DashboardTab from './pages/DashboardTab';
-import ForceTab from './pages/ForceTab';
-import CallScreenTab from './pages/CallScreenTab';
-import RedialerTab from './pages/RedialerTab';
-import SpeedTestTab from './pages/SpeedTestTab';
-import FirewallTab from './pages/FirewallTab';
-import DeviceTab from './pages/DeviceTab';
-import VpnTab from './pages/VpnTab';
-import LocationTab from './pages/LocationTab';
-import CameraTab from './pages/CameraTab';
-import LogsTab from './pages/LogsTab';
 
-const INDEX_TO_TAB: TabId[] = ['signal', 'force', 'call', 'redial', 'speed', 'firewall', 'device', 'logs', 'vpn', 'location', 'camera'];
+const DashboardTab = lazy(() => import('./pages/DashboardTab'));
+const ForceTab = lazy(() => import('./pages/ForceTab'));
+const CallScreenTab = lazy(() => import('./pages/CallScreenTab'));
+const RedialerTab = lazy(() => import('./pages/RedialerTab'));
+const SpeedTestTab = lazy(() => import('./pages/SpeedTestTab'));
+const FirewallTab = lazy(() => import('./pages/FirewallTab'));
+const DeviceTab = lazy(() => import('./pages/DeviceTab'));
+const VpnTab = lazy(() => import('./pages/VpnTab'));
+const LocationTab = lazy(() => import('./pages/LocationTab'));
+const CameraTab = lazy(() => import('./pages/CameraTab'));
+const LogsTab = lazy(() => import('./pages/LogsTab'));
+const MandalaSendTab = lazy(() => import('./pages/SendTab'));
+
+const INDEX_TO_TAB: TabId[] = ['signal', 'force', 'call', 'redial', 'speed', 'firewall', 'device', 'logs', 'vpn', 'location', 'camera', 'send'];
 
 export default function App() {
   const [showSplash, setShowSplash] = useState(true);
@@ -37,8 +39,11 @@ export default function App() {
 
   // Support Android home screen widget deep-links (tab_to_open)
   useEffect(() => {
+    const sendCode = new URLSearchParams(window.location.search).get('mandalaSend');
     const pending = getPendingTab();
-    if (pending >= 0 && INDEX_TO_TAB[pending]) {
+    if (sendCode) {
+      setTab('send');
+    } else if (pending >= 0 && INDEX_TO_TAB[pending]) {
       setTab(INDEX_TO_TAB[pending]);
     }
     const onOpenTab = (e: Event) => {
@@ -86,17 +91,20 @@ export default function App() {
 
       <main style={{ flex: 1 }}>
         <div className="page-wrap">
-          {tab === 'signal' && <DashboardTab signal={signal} onNavigate={setTab} onInfoClick={openDetail} />}
-          {tab === 'force' && <ForceTab onInfoClick={() => openDetail(1)} />}
-          {tab === 'call' && <CallScreenTab />}
-          {tab === 'redial' && <RedialerTab />}
-          {tab === 'speed' && <SpeedTestTab />}
-          {tab === 'vpn' && <VpnTab />}
-          {tab === 'location' && <LocationTab />}
-          {tab === 'camera' && <CameraTab />}
-          {tab === 'firewall' && <FirewallTab onInfoClick={() => openDetail(2)} />}
-          {tab === 'device' && <DeviceTab />}
-          {tab === 'logs' && <LogsTab />}
+          <Suspense fallback={<div role="status" className="muted">Memuat menu...</div>}>
+            {tab === 'signal' && <DashboardTab signal={signal} onNavigate={setTab} onInfoClick={openDetail} />}
+            {tab === 'force' && <ForceTab onInfoClick={() => openDetail(1)} />}
+            {tab === 'call' && <CallScreenTab />}
+            {tab === 'redial' && <RedialerTab />}
+            {tab === 'speed' && <SpeedTestTab />}
+            {tab === 'vpn' && <VpnTab />}
+            {tab === 'location' && <LocationTab />}
+            {tab === 'camera' && <CameraTab />}
+            {tab === 'firewall' && <FirewallTab onInfoClick={() => openDetail(2)} />}
+            {tab === 'device' && <DeviceTab />}
+            {tab === 'logs' && <LogsTab />}
+            {tab === 'send' && <MandalaSendTab />}
+          </Suspense>
         </div>
       </main>
 

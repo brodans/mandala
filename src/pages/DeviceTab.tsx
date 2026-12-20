@@ -1,12 +1,9 @@
-import { useState } from 'react';
 import { Activity, Battery, Cpu, HardDrive, RefreshCw, Smartphone, Thermometer, Wifi } from 'lucide-react';
 import { SectionCard, Row, EmptyState, PageHeader } from '../components/ui';
 import DeviceHealthCard from '../components/DeviceHealthCard';
-import { useDeviceInfo } from '../hooks/useDeviceInfo';
+import { useDeviceInfo, type DeviceSubTab } from '../hooks/useDeviceInfo';
 
-type HardwareSubTab = 'soc' | 'device' | 'system' | 'battery' | 'thermal' | 'sensors' | 'network';
-
-const subTabs: { id: HardwareSubTab; label: string; icon: React.ReactNode }[] = [
+const subTabs: { id: DeviceSubTab; label: string; icon: React.ReactNode }[] = [
   { id: 'soc', label: 'SoC', icon: <Cpu size={13} /> },
   { id: 'device', label: 'Device', icon: <Smartphone size={13} /> },
   { id: 'system', label: 'System', icon: <HardDrive size={13} /> },
@@ -17,8 +14,7 @@ const subTabs: { id: HardwareSubTab; label: string; icon: React.ReactNode }[] = 
 ];
 
 export default function DeviceTab() {
-  const { snap, net, load } = useDeviceInfo();
-  const [tab, setTab] = useState<HardwareSubTab>('soc');
+  const { snap, net, load, tab, setTab } = useDeviceInfo();
 
   return (
     <div className="fade-in" style={{ display: 'grid', gap: 16 }}>
@@ -113,7 +109,7 @@ export default function DeviceTab() {
               <Row label="Bootloader" value={snap.bootloader || '-'} mono />
               <Row label="Java VM" value={snap.javaVm || '-'} />
               <Row label="SELinux Status" value={snap.selinux || '-'} />
-              <Row label="Root Access" value={snap.isRooted ? 'Terdeteksi' : 'Tidak (Aman)'} valueColor={snap.isRooted ? 'var(--bad)' : 'var(--good)'} />
+              <Row label="Root Access" value={snap.available === false ? 'Tidak tersedia' : snap.isRooted ? 'Terdeteksi' : 'Tidak terdeteksi'} valueColor={snap.available === false ? 'var(--muted)' : snap.isRooted ? 'var(--bad)' : 'var(--good)'} />
               <Row label="Uptime" value={snap.uptime} mono />
             </SectionCard>
           )}

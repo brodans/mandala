@@ -8,22 +8,22 @@
     android:background="@drawable/widget_bg"
     android:paddingLeft="4dp"
     android:paddingRight="4dp"
-    android:paddingTop="8dp"
-    android:paddingBottom="8dp"
+    android:paddingTop="6dp"
+    android:paddingBottom="6dp"
     android:gravity="center_vertical">
 
     <!-- Column 1: Force -->
     <LinearLayout
         android:id="@+id/widget_btn_force"
         android:layout_width="0dp"
-        android:layout_height="wrap_content"
+        android:layout_height="64dp"
         android:layout_weight="1"
         android:orientation="vertical"
         android:gravity="center"
         android:background="?android:attr/selectableItemBackground"
         android:clickable="true"
         android:focusable="true"
-        android:padding="4dp">
+        android:padding="6dp">
 
         <ImageView
             android:layout_width="26dp"
@@ -45,14 +45,14 @@
     <LinearLayout
         android:id="@+id/widget_btn_speed"
         android:layout_width="0dp"
-        android:layout_height="wrap_content"
+        android:layout_height="64dp"
         android:layout_weight="1"
         android:orientation="vertical"
         android:gravity="center"
         android:background="?android:attr/selectableItemBackground"
         android:clickable="true"
         android:focusable="true"
-        android:padding="4dp">
+        android:padding="6dp">
 
         <ImageView
             android:layout_width="26dp"
@@ -74,14 +74,14 @@
     <LinearLayout
         android:id="@+id/widget_btn_redial"
         android:layout_width="0dp"
-        android:layout_height="wrap_content"
+        android:layout_height="64dp"
         android:layout_weight="1"
         android:orientation="vertical"
         android:gravity="center"
         android:background="?android:attr/selectableItemBackground"
         android:clickable="true"
         android:focusable="true"
-        android:padding="4dp">
+        android:padding="6dp">
 
         <ImageView
             android:layout_width="26dp"
@@ -103,14 +103,14 @@
     <LinearLayout
         android:id="@+id/widget_btn_firewall"
         android:layout_width="0dp"
-        android:layout_height="wrap_content"
+        android:layout_height="64dp"
         android:layout_weight="1"
         android:orientation="vertical"
         android:gravity="center"
         android:background="?android:attr/selectableItemBackground"
         android:clickable="true"
         android:focusable="true"
-        android:padding="4dp">
+        android:padding="6dp">
 
         <ImageView
             android:id="@+id/widget_firewall_icon"

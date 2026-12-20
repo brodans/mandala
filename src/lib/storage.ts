@@ -36,4 +36,6 @@ export const KEYS = {
   speedConfig: 'speed_test_config',
   speedServers: 'speed_custom_servers',
   lastSpeed: 'last_speed_result',
+  vpnProfiles: 'vpn_profiles',
+  selectedVpnProfile: 'vpn_selected_profile',
 } as const;

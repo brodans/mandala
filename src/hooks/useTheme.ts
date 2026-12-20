@@ -12,7 +12,7 @@ export function useTheme() {
     const darkBars = amoled; // amoled = dark background; light theme uses light background
     setSystemBarTheme(darkBars);
     const meta = document.querySelector('meta[name="theme-color"]');
-    if (meta) meta.setAttribute('content', amoled ? '#000000' : '#F7F9FC');
+    if (meta) meta.setAttribute('content', amoled ? '#07100d' : '#f3f7f4');
   }, [amoled]);
   return { amoled, setAmoled, toggle: () => setAmoled(v => !v) };
 }

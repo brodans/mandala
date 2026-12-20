@@ -6,14 +6,23 @@ import CallBlockStatsCard from '../components/CallBlockStatsCard';
 import CallWhitelistPanel from '../components/CallWhitelistPanel';
 import { timeAgo } from '../lib/format';
 import * as bridge from '../lib/bridge';
+import { showAlert } from '../lib/uiDialog';
 
 export default function CallScreenTab() {
   const { enabled, setEnabled, mode, setMode, roleHeld, logs, refreshLogs, clearLogs, addDemo } = useCallScreen();
+  const native = bridge.isNativeAndroid();
+  const blockingActive = enabled && roleHeld && native;
 
   useEffect(() => {
-    const onRole = () => refreshLogs();
-    window.addEventListener('mandala-role-result', onRole);
-    return () => window.removeEventListener('mandala-role-result', onRole);
+    const refresh = () => refreshLogs();
+    window.addEventListener('mandala-role-result', refresh);
+    window.addEventListener('focus', refresh);
+    document.addEventListener('visibilitychange', refresh);
+    return () => {
+      window.removeEventListener('mandala-role-result', refresh);
+      window.removeEventListener('focus', refresh);
+      document.removeEventListener('visibilitychange', refresh);
+    };
   }, [refreshLogs]);
 
   return (
@@ -21,23 +30,37 @@ export default function CallScreenTab() {
       <PageHeader
         icon={<ShieldCheck size={20} />}
         title="Call Screening Manager"
-        right={<Chip tone={enabled ? 'var(--good)' : 'var(--muted)'}>{enabled ? 'Aktif' : 'Nonaktif'}</Chip>}
+        right={<Chip tone={blockingActive ? 'var(--good)' : 'var(--muted)'}>{blockingActive ? 'Aktif' : enabled && !roleHeld ? 'Menunggu Izin' : 'Nonaktif'}</Chip>}
       />
 
-      <div className="card" style={{ padding: 18, borderColor: enabled ? 'color-mix(in srgb, var(--accent) 40%, transparent)' : undefined }}>
+      <div className="card" style={{ padding: 18, borderColor: blockingActive ? 'color-mix(in srgb, var(--accent) 40%, transparent)' : undefined }}>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
-            <div style={{ width: 46, height: 46, borderRadius: 14, background: enabled ? 'color-mix(in srgb, var(--accent) 14%, transparent)' : 'var(--surface2)', color: enabled ? 'var(--accent)' : 'var(--muted)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+            <div style={{ width: 46, height: 46, borderRadius: 14, background: blockingActive ? 'color-mix(in srgb, var(--accent) 14%, transparent)' : 'var(--surface2)', color: blockingActive ? 'var(--accent)' : 'var(--muted)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
               <PhoneOff size={22} />
             </div>
             <div>
               <div style={{ fontSize: 15, fontWeight: 800, color: 'var(--text)' }}>Status Pemblokiran</div>
-              <div style={{ fontSize: 12.5, color: enabled ? 'var(--accent)' : 'var(--muted)', marginTop: 2 }}>
-                {enabled ? 'Sistem pemblokir AKTIF' : 'Sistem pemblokir NONAKTIF'}
+              <div style={{ fontSize: 12.5, color: blockingActive ? 'var(--accent)' : 'var(--muted)', marginTop: 2 }}>
+                {blockingActive ? 'Sistem pemblokir AKTIF' : enabled && !roleHeld ? 'Menunggu role Call Screening' : 'Sistem pemblokir NONAKTIF'}
               </div>
             </div>
           </div>
-          <Toggle checked={enabled} onChange={setEnabled} label="Aktifkan pemblokiran" />
+          <Toggle
+            checked={enabled}
+            onChange={(next) => {
+              if (!native) {
+                void showAlert('Call Screening hanya dapat dijalankan oleh aplikasi Android yang memegang role sistem.', { title: 'Android Diperlukan' });
+                return;
+              }
+              if (next && !roleHeld) {
+                bridge.requestCallScreenRole();
+                return;
+              }
+              setEnabled(next);
+            }}
+            label="Aktifkan pemblokiran"
+          />
         </div>
       </div>
 

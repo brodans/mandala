@@ -30,6 +30,10 @@ export function useRedialer() {
 
   const start = () => {
     if (!number.trim()) { showAlert('Masukkan nomor tujuan dulu.', { title: 'Nomor Kosong' }); return; }
+    if (!bridge.isNativeAndroid()) {
+      showAlert('Auto redial hanya tersedia di aplikasi Android. Tidak ada panggilan yang dimulai.', { title: 'Android Diperlukan' });
+      return;
+    }
     if (bridge.isNativeAndroid()) {
       const hasCall = (bridge as any).hasPermission?.('android.permission.CALL_PHONE');
       const hasState = (bridge as any).hasPermission?.('android.permission.READ_PHONE_STATE');
@@ -39,7 +43,10 @@ export function useRedialer() {
         return;
       }
     }
-    bridge.startRedialer(number.trim(), delay, ring, maxRetries);
+    if (!bridge.startRedialer(number.trim(), delay, ring, maxRetries)) {
+      showAlert('Layanan auto redial tidak tersedia pada build ini. Tidak ada panggilan yang dimulai.', { title: 'Layanan Tidak Tersedia' });
+      return;
+    }
     setStatus('CALLING');
     setCallCount(1);
   };

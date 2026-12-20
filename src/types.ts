@@ -1,4 +1,4 @@
-export type TabId = 'signal' | 'force' | 'call' | 'redial' | 'speed' | 'vpn' | 'firewall' | 'device' | 'location' | 'camera' | 'logs';
+export type TabId = 'signal' | 'force' | 'call' | 'redial' | 'speed' | 'vpn' | 'firewall' | 'device' | 'location' | 'camera' | 'logs' | 'send';
 
 export interface SignalInfo {
   dbm: number;
@@ -137,6 +137,7 @@ export interface BatteryInfo {
 }
 
 export interface DeviceSnapshot {
+  available?: boolean;
   model: string;
   brand: string;
   manufacturer: string;
@@ -195,13 +196,13 @@ export interface WifiNetwork {
 }
 
 export const defaultSignal: SignalInfo = {
-  dbm: -95, asu: 15, qualityPercent: 50, levelDescription: 'Fair',
-  networkType: 'Scanning...', carrierName: 'Unknown Carrier',
+  dbm: -127, asu: 0, qualityPercent: 0, levelDescription: 'Tidak tersedia',
+  networkType: 'Tidak tersedia', carrierName: 'Tidak tersedia',
   isWifiConnected: false, wifiSsid: 'Disconnected', wifiBssid: '00:00:00:00:00:00',
   wifiDbm: -127, wifiLinkSpeed: 0, wifiFrequency: 0, wifiChannel: 0,
   wifiIp: '0.0.0.0', wifiMac: 'Unavailable',
-  sim1Carrier: 'No SIM / Inactive', sim1Dbm: -100, sim1NetworkType: 'None', sim1Band: 'N/A', sim1FreqRange: 'N/A', sim1Cid: -1, sim1Pci: -1, sim1Enb: -1, sim1LacTac: -1, sim1Mcc: '000', sim1Mnc: '00', sim1Arfcn: -1,
-  sim2Carrier: 'No SIM / Inactive', sim2Dbm: -100, sim2NetworkType: 'None', sim2Band: 'N/A', sim2FreqRange: 'N/A', sim2Cid: -1, sim2Pci: -1, sim2Enb: -1, sim2LacTac: -1, sim2Mcc: '000', sim2Mnc: '00', sim2Arfcn: -1,
+  sim1Carrier: 'Tidak tersedia', sim1Dbm: -127, sim1NetworkType: 'Tidak tersedia', sim1Band: 'N/A', sim1FreqRange: 'N/A', sim1Cid: -1, sim1Pci: -1, sim1Enb: -1, sim1LacTac: -1, sim1Mcc: '000', sim1Mnc: '00', sim1Arfcn: -1,
+  sim2Carrier: 'Tidak tersedia', sim2Dbm: -127, sim2NetworkType: 'Tidak tersedia', sim2Band: 'N/A', sim2FreqRange: 'N/A', sim2Cid: -1, sim2Pci: -1, sim2Enb: -1, sim2LacTac: -1, sim2Mcc: '000', sim2Mnc: '00', sim2Arfcn: -1,
   isDualSim: false, activeSimSlot: 0, towers: [], cellHistory: [], wifiHistory: [],
 };
 

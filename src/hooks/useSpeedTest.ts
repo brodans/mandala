@@ -1,10 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import type { SpeedTestConfig, SpeedTestState } from '../types';
+import type { SpeedTestConfig, SpeedTestServer, SpeedTestState } from '../types';
 import { store, KEYS } from '../lib/storage';
 import {
   SpeedTestEngine,
   defaultConfig,
   defaultServers,
+  createCustomSpeedServer,
+  normalizeCustomSpeedServers,
   normalizeSpeedConfig,
 } from '../lib/speedtest';
 import { addSpeedHistory, getSpeedHistory, clearSpeedHistory, type SpeedHistoryEntry } from '../lib/speedHistory';
@@ -27,17 +29,19 @@ export function useSpeedTest() {
   const [config, setConfig] = useState<SpeedTestConfig>(() => normalizeSpeedConfig(store.get(KEYS.speedConfig, defaultConfig)));
   const [state, setState] = useState<SpeedTestState>(() => store.get(KEYS.lastSpeed, initial));
   const [history, setHistory] = useState<SpeedHistoryEntry[]>(() => getSpeedHistory());
+  const [customServers, setCustomServers] = useState<SpeedTestServer[]>(() => normalizeCustomSpeedServers(store.get(KEYS.speedServers, [])));
   const [serverPings, setServerPings] = useState<Record<string, number | null>>({});
   const [pingingServers, setPingingServers] = useState(false);
   const engineRef = useRef<SpeedTestEngine | null>(null);
   if (!engineRef.current) engineRef.current = new SpeedTestEngine();
 
-  const servers = useMemo(() => defaultServers, []);
+  const servers = useMemo(() => [...defaultServers, ...customServers], [customServers]);
   const server = servers.find((s) => s.id === serverId) || servers[0];
   const running = state.phase === 'ping' || state.phase === 'download' || state.phase === 'upload';
 
   useEffect(() => { store.set(KEYS.selectedServer, serverId); }, [serverId]);
   useEffect(() => { store.set(KEYS.speedConfig, config); }, [config]);
+  useEffect(() => { store.set(KEYS.speedServers, customServers); }, [customServers]);
   useEffect(() => {
     if (!servers.some((s) => s.id === serverId)) setServerId('auto');
   }, [servers, serverId]);
@@ -72,6 +76,18 @@ export function useSpeedTest() {
     setConfig((prev) => normalizeSpeedConfig({ ...prev, ...patch }));
   };
 
+  const addCustomServer = (name: string, location: string, downloadUrl: string, uploadUrl: string) => {
+    if (customServers.length >= 10) throw new Error('Maksimal 10 server custom dapat disimpan.');
+    const server = createCustomSpeedServer(name, location, downloadUrl, uploadUrl);
+    setCustomServers((current) => [...current, server]);
+    setServerId(server.id);
+  };
+
+  const removeCustomServer = (id: string) => {
+    setCustomServers((current) => current.filter((server) => server.id !== id));
+    if (serverId === id) setServerId('auto');
+  };
+
   const pingAllServers = async () => {
     if (pingingServers) return;
     setPingingServers(true);
@@ -89,6 +105,7 @@ export function useSpeedTest() {
 
   return {
     serverId, setServerId, server, servers, state, running, start, stop,
+    addCustomServer, removeCustomServer,
     history, clearHistory,
     config, updateConfig,
     serverPings, pingingServers, pingAllServers,

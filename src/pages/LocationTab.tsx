@@ -1,8 +1,10 @@
+import { lazy, Suspense } from 'react';
 import { MapPin, Settings2, Smartphone, ShieldCheck } from 'lucide-react';
-import LocationMapCard from '../components/LocationMapCard';
 import { PageHeader, SectionCard } from '../components/ui';
 import { isNativeAndroid, openMockLocationSettingsNative, openAppSettings, requestLocationPermission } from '../lib/bridge';
 import { showAlert } from '../lib/uiDialog';
+
+const LocationMapCard = lazy(() => import('../components/LocationMapCard'));
 
 export default function LocationTab() {
   const native = isNativeAndroid();
@@ -51,7 +53,9 @@ export default function LocationTab() {
         </div>
       </SectionCard>
 
-      <LocationMapCard />
+      <Suspense fallback={<div role="status" className="muted">Memuat peta...</div>}>
+        <LocationMapCard />
+      </Suspense>
     </div>
   );
 }

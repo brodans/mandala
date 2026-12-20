@@ -18,6 +18,7 @@ function parseSizeToGb(s: string): number {
 }
 
 export default function DeviceHealthCard({ snap }: { snap: DeviceSnapshot }) {
+  const available = snap.available !== false;
   const ramTotal = parseSizeToGb(snap.totalRam);
   const ramUsed = parseSizeToGb(snap.usedRam);
   const ramPct = ramTotal > 0 ? Math.min(100, Math.round((ramUsed / ramTotal) * 100)) : 0;
@@ -65,8 +66,10 @@ export default function DeviceHealthCard({ snap }: { snap: DeviceSnapshot }) {
           <ProgressBar value={stPct} color={stPct > 85 ? 'var(--bad)' : 'var(--good)'} />
         </div>
         <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-          <Chip tone={battTone}>Baterai: {snap.battery.level}% · {battTemp.toFixed(1)} °C</Chip>
-          <Chip tone={snap.isRooted ? 'var(--bad)' : 'var(--good)'}>{snap.isRooted ? 'Root Terdeteksi' : 'Non-Root (Aman)'}</Chip>
+          <Chip tone={available ? battTone : 'var(--muted)'}>{available ? `Baterai: ${snap.battery.level}% · ${battTemp.toFixed(1)} °C` : 'Baterai: Tidak tersedia'}</Chip>
+          <Chip tone={!available ? 'var(--muted)' : snap.isRooted ? 'var(--bad)' : 'var(--good)'}>
+            {!available ? 'Status root: Tidak tersedia' : snap.isRooted ? 'Root Terdeteksi' : 'Non-Root'}
+          </Chip>
           {snap.selinux && <Chip>SELinux: {snap.selinux}</Chip>}
         </div>
       </div>

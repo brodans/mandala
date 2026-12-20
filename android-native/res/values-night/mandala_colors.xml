@@ -1,11 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="widget_bg_color">#0F172A</color>
-    <color name="widget_stroke_color">#334155</color>
-    <color name="widget_text">#F8FAFC</color>
-    <color name="widget_text_secondary">#94A3B8</color>
-    <color name="widget_accent">#00E5FF</color>
-    <color name="widget_bg">#0F172A</color>
-    <color name="splash_background">#000000</color>
+    <color name="widget_bg_color">#101C16</color>
+    <color name="widget_stroke_color">#31513E</color>
+    <color name="widget_text">#F1F8F3</color>
+    <color name="widget_text_secondary">#A7B9AE</color>
+    <color name="widget_accent">#78E2B3</color>
+    <color name="widget_button_color">#1B3023</color>
+    <color name="widget_bg">#101C16</color>
+    <color name="splash_background">#07100D</color>
     <color name="ic_launcher_background">#04142E</color>
 </resources>

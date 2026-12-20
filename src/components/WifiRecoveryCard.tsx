@@ -84,9 +84,12 @@ export default function WifiRecoveryCard() {
       {!native && (
         <EmptyState icon={<WifiOff size={20} />} text="Diagnostik Wi-Fi native tersedia di aplikasi Android. Di browser, gunakan panel Wi-Fi sistem perangkat." />
       )}
+      {info?.error && (
+        <EmptyState icon={<AlertTriangle size={20} />} text={`Diagnostik gagal membaca status Wi-Fi: ${info.error}`} />
+      )}
 
 
-      {info && (
+      {info && !info.error && (
         <div style={{ display: 'grid', gap: 12 }}>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))', gap: 10 }}>
             <Metric label="Wi-Fi Adapter" value={info.wifiEnabled ? 'Aktif' : 'Mati'} sub={info.connectedWifi ? `Terhubung ke ${info.ssid || '(hidden)'}` : 'Tidak terhubung'} tone={info.wifiEnabled ? 'var(--good)' : 'var(--bad)'} />

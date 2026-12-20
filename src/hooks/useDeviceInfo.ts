@@ -3,7 +3,7 @@ import type { DeviceSnapshot } from '../types';
 import * as bridge from '../lib/bridge';
 import { useInterval } from './useInterval';
 
-export type DeviceSubTab = 'device' | 'system' | 'battery' | 'network' | 'sensors';
+export type DeviceSubTab = 'soc' | 'device' | 'system' | 'battery' | 'thermal' | 'network' | 'sensors';
 
 export function useDeviceInfo() {
   const [snap, setSnap] = useState<DeviceSnapshot | null>(null);
@@ -23,7 +23,7 @@ export function useDeviceInfo() {
   }, []);
 
   useEffect(() => { load(); }, [load]);
-  useInterval(load, 5000, tab === 'battery' || tab === 'network');
+  useInterval(load, 5000, tab === 'battery' || tab === 'thermal' || tab === 'network');
 
   return { snap, tab, setTab, net, load };
 }

@@ -25,7 +25,7 @@ export default function SpeedTestTab() {
   const {
     serverId, setServerId, server, state, running, start, stop, history, clearHistory, servers,
     config, updateConfig,
-    serverPings, pingingServers, pingAllServers,
+    serverPings, pingingServers, pingAllServers, addCustomServer, removeCustomServer,
   } = useSpeedTest();
   const [netInfo, setNetInfo] = useState<Record<string,string>>({});
   useEffect(() => {
@@ -57,6 +57,7 @@ export default function SpeedTestTab() {
         config={config}
         onConfigChange={updateConfig}
         running={running}
+        pingingServers={pingingServers}
         onStart={start}
         onStop={stop}
         phaseLabel={phaseLabel}
@@ -70,6 +71,8 @@ export default function SpeedTestTab() {
         pingingServers={pingingServers}
         onPingAll={pingAllServers}
         running={running}
+        onAddServer={addCustomServer}
+        onRemoveServer={removeCustomServer}
       />
 
       <SpeedResultCards state={{ ...state, serverName: state.serverName || server.name }} />

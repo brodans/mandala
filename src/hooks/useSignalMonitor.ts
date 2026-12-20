@@ -13,8 +13,12 @@ export function useSignalMonitor(active: boolean) {
     try {
       const s = await bridge.getSignalInfo();
       setSignal((prev) => {
-        const cellHistory = s.cellHistory?.length ? s.cellHistory : [...prev.cellHistory, s.dbm].slice(-30);
-        const wifiHistory = s.wifiHistory?.length ? s.wifiHistory : [...prev.wifiHistory, s.wifiDbm ?? -127].slice(-30);
+        const cellHistory = s.cellHistory?.length
+          ? s.cellHistory
+          : s.dbm > -127 ? [...prev.cellHistory, s.dbm].slice(-30) : [];
+        const wifiHistory = s.wifiHistory?.length
+          ? s.wifiHistory
+          : s.isWifiConnected && s.wifiDbm > -127 ? [...prev.wifiHistory, s.wifiDbm].slice(-30) : [];
         return { ...prev, ...s, cellHistory, wifiHistory };
       });
     } catch {
