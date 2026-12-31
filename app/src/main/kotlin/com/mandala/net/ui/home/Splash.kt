@@ -73,7 +73,9 @@ fun SplashOverlay(onDone: () -> Unit) {
         Image(
             painterResource(R.drawable.logo_mandala),
             null,
-            Modifier.size(128.dp).scale(1f + leave.value * 0.25f),
+            // Mulai sebesar ikon pembuka sistem supaya pergantiannya tidak melompat.
+            Modifier.size(128.dp)
+                .scale(SYSTEM_SCALE + (1f - SYSTEM_SCALE) * bloom.value + leave.value * 0.25f),
         )
         Column(
             Modifier.align(Alignment.BottomCenter).padding(bottom = 96.dp).alpha(name.value),
@@ -95,6 +97,9 @@ fun SplashOverlay(onDone: () -> Unit) {
         }
     }
 }
+
+/** Ukuran logo pada layar pembuka sistem (184 dp) dibanding di sini (128 dp). */
+private const val SYSTEM_SCALE = 184f / 128f
 
 /** Cincin kelopak yang mengembang dari logo. */
 @Composable

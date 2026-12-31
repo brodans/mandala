@@ -1,3 +1,5 @@
+Versi 2.0.1 menghaluskan animasi pembuka.
+
 Mandala ditulis ulang sebagai aplikasi Android native (Kotlin dan Jetpack Compose).
 
 - **Telepon**: Mandala bisa menjadi aplikasi Telepon default, lengkap dengan papan angka, riwayat, kontak, dan layar panggilan.

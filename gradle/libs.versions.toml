@@ -1,7 +1,7 @@
 [versions]
-version-name = "2.0.0"
+version-name = "2.0.1"
 # major * 1000000 + minor * 1000 + patch. Aplikasi lama memakai 1000000.
-version-code = "2000000"
+version-code = "2000001"
 
 agp = "9.5.2"
 kotlin = "2.4.21"
