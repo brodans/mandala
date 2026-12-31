@@ -1,0 +1,13 @@
+.gradle/
+.kotlin/
+.idea/
+build/
+captures/
+*.iml
+.DS_Store
+local.properties
+.env
+*.jks
+*.keystore
+/layar/
+/paket/

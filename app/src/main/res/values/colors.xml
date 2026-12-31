@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="ink">#080B14</color>
+    <color name="latar">#F4F7FB</color>
+    <color name="widget_latar">#FFFFFFFF</color>
+    <color name="widget_garis">#DDE4EE</color>
+    <color name="widget_teks">#0F1626</color>
+    <color name="widget_redup">#515D73</color>
+    <color name="widget_tombol">#E9EEF5</color>
+    <color name="widget_aktif">#0068A8</color>
+    <color name="widget_teks_aktif">#FFFFFF</color>
+</resources>

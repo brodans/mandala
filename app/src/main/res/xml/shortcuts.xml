@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:enabled="true"
+        android:icon="@drawable/sc_telepon"
+        android:shortcutId="telepon"
+        android:shortcutShortLabel="@string/action_redial">
+        <intent
+            android:action="android.intent.action.MAIN"
+            android:targetClass="com.mandala.net.MainActivity"
+            android:targetPackage="com.mandala.net">
+            <extra android:name="layar" android:value="REDIAL" />
+        </intent>
+    </shortcut>
+    <shortcut
+        android:enabled="true"
+        android:icon="@drawable/sc_vpn"
+        android:shortcutId="vpn"
+        android:shortcutShortLabel="@string/action_vpn">
+        <intent
+            android:action="android.intent.action.MAIN"
+            android:targetClass="com.mandala.net.MainActivity"
+            android:targetPackage="com.mandala.net">
+            <extra android:name="layar" android:value="VPN" />
+        </intent>
+    </shortcut>
+    <shortcut
+        android:enabled="true"
+        android:icon="@drawable/sc_kecepatan"
+        android:shortcutId="kecepatan"
+        android:shortcutShortLabel="@string/action_speed">
+        <intent
+            android:action="android.intent.action.MAIN"
+            android:targetClass="com.mandala.net.MainActivity"
+            android:targetPackage="com.mandala.net">
+            <extra android:name="layar" android:value="SPEED" />
+        </intent>
+    </shortcut>
+    <shortcut
+        android:enabled="true"
+        android:icon="@drawable/sc_lokasi"
+        android:shortcutId="lokasi"
+        android:shortcutShortLabel="@string/action_location">
+        <intent
+            android:action="android.intent.action.MAIN"
+            android:targetClass="com.mandala.net.MainActivity"
+            android:targetPackage="com.mandala.net">
+            <extra android:name="layar" android:value="LOCATION" />
+        </intent>
+    </shortcut>
+</shortcuts>

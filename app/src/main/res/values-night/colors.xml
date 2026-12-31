@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="latar">#080B14</color>
+    <color name="widget_latar">#FF10172A</color>
+    <color name="widget_garis">#243049</color>
+    <color name="widget_teks">#E7ECF6</color>
+    <color name="widget_redup">#A2AEC6</color>
+    <color name="widget_tombol">#1B2439</color>
+    <color name="widget_aktif">#0B5C8C</color>
+    <color name="widget_teks_aktif">#FFFFFF</color>
+</resources>

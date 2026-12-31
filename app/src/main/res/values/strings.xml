@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name" translatable="false">Mandala</string>
+    <string name="tile_vpn">VPN Mandala</string>
+    <string name="tile_firewall">Firewall Mandala</string>
+    <string name="widget_status">Status jaringan</string>
+    <string name="widget_status_detail">Sinyal, operator, VPN, dan firewall</string>
+    <string name="widget_actions">Tombol cepat</string>
+    <string name="widget_actions_detail">VPN, firewall, telepon ulang, dan lokasi</string>
+    <string name="widget_speed">Kecepatan internet</string>
+    <string name="widget_speed_detail">Hasil tes terakhir dan tombol tes</string>
+    <string name="refresh">Segarkan</string>
+    <string name="action_vpn">VPN</string>
+    <string name="action_firewall">Firewall</string>
+    <string name="action_redial">Telepon ulang</string>
+    <string name="action_redial_short">Redial</string>
+    <string name="action_location">Lokasi</string>
+    <string name="action_speed">Tes kecepatan</string>
+    <string name="action_test">Tes</string>
+    <string name="download">Unduh Mbps</string>
+    <string name="upload">Unggah Mbps</string>
+</resources>
